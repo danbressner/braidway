@@ -1,0 +1,8 @@
+{
+  "name": "braidway",
+  "version": "0.2.0",
+  "description": "Draws a Claude Code session as a living map: the path you took, the branches you left, and the roads still open",
+  "author": { "name": "Dan Bressner" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,14 @@
+{
+  "name": "braidway",
+  "description": "Braidway: a living map of a Claude Code session",
+  "owner": {
+    "name": "Dan Bressner"
+  },
+  "plugins": [
+    {
+      "name": "braidway",
+      "source": "./",
+      "description": "Draws a Claude Code session as a living map: the path you took, the branches you left, and the roads still open"
+    }
+  ]
+}

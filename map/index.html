@@ -1,0 +1,2109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Braidway</title>
+<style>
+  :root {
+    --bg: #0b0f1a; --bg2: #0f1526; --panel: #131a2ecc; --line: #26304d;
+    --ink: #e9edfa; --dim: #8490b3; --faint: #4a5578;
+    --path: #6fd3dc; --left: #55707c; --stub: #3f5a66;
+    --font: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background:
+      radial-gradient(1200px 700px at 70% 40%, #12303a80, transparent 70%),
+      radial-gradient(circle at 1px 1px, #17262f 1px, transparent 1.5px) 0 0 / 26px 26px,
+      var(--bg);
+    color: var(--ink); font: 13px/1.45 var(--font); overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button {
+    background: #1a2340; border: 1px solid var(--line); border-radius: 9px;
+    padding: 5px 11px; cursor: pointer; transition: background .15s, border-color .15s, transform .1s;
+  }
+  button:hover { background: #222d52; border-color: #3a4775; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--path); border-color: var(--path); color: #04222a; font-weight: 700; }
+  button.primary:hover { background: #b2edf2; }
+  button.ghost { background: transparent; }
+  kbd { font: 10.5px ui-monospace, Menlo, monospace; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+  header {
+    position: fixed; inset: 0 0 auto 0; height: 54px; z-index: 5; display: flex; align-items: center; gap: 18px;
+    padding: 0 16px; background: linear-gradient(#0b0f1af2, #0b0f1acc); border-bottom: 1px solid #1a2238;
+    backdrop-filter: blur(8px);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  .brand > div { flex: 1 1 160px; min-width: 110px; padding-left: 12px; border-left: 1px solid #1f2a3a; }
+  .word { flex: none; font: 700 15px/1 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; letter-spacing: .1em; background: linear-gradient(#f8e4ae, #d1a466 55%, #a87a3c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .logo { width: 34px; height: 34px; flex: none; border-radius: 9px; box-shadow: 0 0 0 1px #6fd3dc33, 0 0 18px #6fd3dc2e; image-rendering: auto; }
+  .brand h1 { font-size: 14.5px; margin: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand p { margin: 0; color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand p b { color: var(--path); font-weight: 600; }
+  #stats { display: flex; gap: 14px; color: var(--dim); font-size: 12px; white-space: nowrap; flex: none; }
+  #stats b { color: var(--ink); font-weight: 700; }
+  .tools { display: flex; align-items: center; gap: 7px; flex: none; }
+  #q { width: 170px; background: #0d1324; border: 1px solid var(--line); border-radius: 9px; padding: 5px 10px; outline: none; }
+  #q:focus { border-color: var(--path); width: 230px; }
+  #q { transition: width .2s, border-color .15s; }
+  #sess { color: var(--dim); font-size: 12px; min-width: 34px; text-align: center; }
+  #conn { width: 8px; height: 8px; border-radius: 50%; background: #ff7a6b; box-shadow: 0 0 0 3px #ff7a6b22; }
+  #conn.ok { background: var(--path); box-shadow: 0 0 0 3px #6fd3dc22; }
+
+  #time {
+    position: fixed; inset: 54px 0 auto 0; height: 30px; z-index: 4; display: flex; align-items: center; gap: 10px;
+    padding: 0 16px; background: #0b0f1aaa; border-bottom: 1px solid #141b30; color: var(--dim); font-size: 11.5px;
+  }
+  #bPlay { padding: 1px 9px; border-radius: 7px; font-size: 11px; }
+  #scrub { flex: 1; accent-color: var(--path); height: 3px; }
+  #tLabel { min-width: 120px; text-align: right; }
+  #scrub { min-width: 120px; }
+  #time.replaying #tLabel { color: #e2b46c; }
+
+  #stage { position: fixed; inset: 84px 0 0 0; width: 100%; height: calc(100% - 84px); cursor: grab; touch-action: none; user-select: none; }
+  #stage.dragging { cursor: grabbing; }
+  text { font-family: var(--font); }
+
+  .edge { fill: none; stroke-linecap: round; }
+  .edge.on { stroke: var(--path); stroke-width: 3; }
+  .edge.off { stroke: var(--left); stroke-width: 1.8; opacity: .75; }
+  .halo { fill: none; stroke: var(--path); stroke-width: 13; opacity: .09; stroke-linecap: round; }
+  .nowline { stroke: #c9d3f5; stroke-width: 1.5; opacity: .35; stroke-dasharray: 2 7; }
+
+  .node { cursor: pointer; }
+  .node .dot { fill: var(--bg); stroke: var(--left); stroke-width: 2; transition: r .2s; }
+  .node.on .dot { fill: #0d2b33; stroke: var(--path); stroke-width: 2.5; }
+  .node.now .dot { fill: var(--path); }
+  .node .ring { fill: none; stroke: var(--k); stroke-width: 1.6; opacity: .9; }
+  .node .lab { fill: var(--dim); font-size: 11.5px; font-weight: 600; text-anchor: end; paint-order: stroke; stroke: var(--bg); stroke-width: 4.5px; stroke-linejoin: round; pointer-events: none; }
+  .node.on .lab { fill: var(--ink); }
+  .node .hitbox { fill: transparent; }
+  .node:hover .dot { stroke: #fff; }
+  .node.sel .dot { stroke: #fff; stroke-width: 3; }
+  .node.sel .pick { fill: none; stroke: #fff; stroke-width: 1; opacity: .5; stroke-dasharray: 3 3; }
+  .stub { fill: none; stroke: var(--k); stroke-width: 1.6; opacity: .55; stroke-linecap: round; stroke-dasharray: 2 5; transition: opacity .15s; }
+  .stubtip { fill: var(--bg); stroke: var(--k); stroke-width: 1.5; opacity: .75; transition: opacity .15s; }
+  .stubhit { fill: none; stroke: transparent; stroke-width: 13; cursor: pointer; }
+  .stubg:hover .stub { opacity: 1; stroke-dasharray: none; }
+  .stubg:hover .stubtip { opacity: 1; fill: var(--k); }
+  .searching .node:not(.hit) { opacity: .16; }
+  .searching .node.hit .dot { stroke: #e2b46c; stroke-width: 3.5; }
+  .far .lab, .far .twig, .far .stub, .far .stubtip { display: none; }
+
+  .fedge { fill: none; stroke: var(--k); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 7 7; opacity: .85; animation: flow 1.1s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -28; } }
+  .chip { cursor: pointer; }
+  .chip .pill { fill: color-mix(in srgb, var(--k) 13%, #0c1222); stroke: var(--k); stroke-width: 1.4; transition: fill .15s; }
+  .chip:hover .pill, .chip.sel .pill { fill: color-mix(in srgb, var(--k) 30%, #0c1222); }
+  .chip.sel .pill { stroke-width: 2.4; }
+  .chip .glyph { fill: var(--k); font-size: 12.5px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+  .chip .name { fill: var(--ink); font-size: 12.5px; font-weight: 600; pointer-events: none; }
+  .chip .twigline { fill: none; stroke: var(--k); stroke-width: 1.2; opacity: .5; stroke-dasharray: 2 4; }
+  .chip .twig { fill: var(--dim); font-size: 10.5px; font-style: italic; }
+  .chip .twigg { cursor: zoom-in; }
+  .chip .twigg:hover .twig { fill: var(--ink); }
+  .chip .twigg:hover .twigline { opacity: 1; }
+  .chip.deep .pill { stroke-width: 2.2; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--k) 70%, transparent)); }
+  .chip.deep .mark { fill: var(--k); font-size: 9px; pointer-events: none; }
+  .chip.looking .pill { animation: breathe 1s ease-in-out infinite; }
+  .deepbtn { cursor: pointer; }
+  .deepbtn rect { fill: #101831; stroke: #6fd3dc; stroke-width: 1.2; }
+  .deepbtn:hover rect { fill: #17304a; }
+  .deepbtn text { fill: #6fd3dc; font-size: 12px; font-weight: 600; pointer-events: none; }
+  .deepbtn.busy rect { animation: breathe 1s ease-in-out infinite; }
+  .deepbtn.busy { cursor: progress; }
+  @keyframes breathe { 50% { opacity: .45; } }
+  .skel { fill: none; stroke: #8fa0d8; stroke-width: 2; stroke-dasharray: 3 9; stroke-linecap: round; animation: flow 1s linear infinite, breathe 1.6s ease-in-out infinite; }
+  .skeltext { fill: var(--dim); font-size: 12px; font-style: italic; }
+  .hint { cursor: pointer; }
+  .hint rect { fill: #141c36; stroke: #3a4775; stroke-dasharray: 4 4; }
+  .hint text { fill: var(--ink); font-size: 12.5px; font-weight: 600; }
+
+  .nowdot .core { fill: #fff; }
+  .nowdot .pulse { fill: none; stroke: var(--path); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: pulse 2.4s ease-out infinite; }
+  .nowdot .pulse.b { animation-delay: 1.2s; }
+  @keyframes pulse { from { transform: scale(.5); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+  .nowdot .spin { fill: none; stroke: #e2b46c; stroke-width: 2.5; stroke-dasharray: 10 8; stroke-linecap: round; transform-box: fill-box; transform-origin: center; animation: spin 1.1s linear infinite; display: none; }
+  .nowdot.busy .spin { display: block; }
+  .nowdot .working { fill: #e2b46c; font-size: 11.5px; font-weight: 600; display: none; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+  .nowdot.busy .working, .nowdot.waiting .working { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spark { fill: #e2b46c; }
+  .sparktext { fill: #e2b46c; font-size: 10px; font-weight: 600; }
+
+  #axis { position: fixed; top: 92px; z-index: 3; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; pointer-events: none; white-space: nowrap; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--faint); }
+  #axis b { color: var(--bg); background: #c9d3f5; border-radius: 20px; padding: 2px 9px; letter-spacing: .14em; }
+  #axis.replaying b { background: #e2b46c; }
+
+  #card {
+    position: fixed; top: 96px; right: 14px; bottom: 14px; width: 350px; z-index: 6; display: none; flex-direction: column; gap: 10px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; backdrop-filter: blur(14px);
+    box-shadow: 0 20px 60px #0009; overflow: auto;
+  }
+  #card.open { display: flex; animation: slide .22s ease-out; }
+  @keyframes slide { from { transform: translateX(20px); opacity: 0; } }
+  #card .kicker { color: var(--dim); font-size: 11.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #card .badge { border: 1px solid var(--k); color: var(--k); border-radius: 20px; padding: 0 8px; font-weight: 600; }
+  #card h2 { margin: 0; font-size: 15px; }
+  #card .prompt { white-space: pre-wrap; word-break: break-word; background: #0b1122; border: 1px solid #1c2440; border-radius: 10px; padding: 10px 12px; max-height: 190px; overflow: auto; }
+  #card .gist { color: var(--dim); border-left: 2px solid var(--path); padding-left: 10px; }
+  #card .gist b { color: var(--path); font-weight: 600; }
+  #card .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  #card .tag { background: #1a2340; border-radius: 6px; padding: 1px 7px; font-size: 11.5px; color: var(--dim); }
+  #card .tag b { color: var(--ink); font-weight: 600; }
+  #card h3 { margin: 6px 0 0; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  #card .road { display: flex; gap: 8px; align-items: baseline; text-align: left; width: 100%; background: transparent; border-color: #1c2440; }
+  #card .road:hover { border-color: var(--k); }
+  #card .road i { color: var(--k); font-style: normal; font-weight: 700; flex: none; }
+  #card .road span { color: var(--dim); font-size: 12px; }
+  #card .road strong { font-weight: 600; display: block; }
+  #card .acts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; padding-top: 8px; }
+  #card .x { position: absolute; top: 10px; right: 10px; padding: 1px 8px; }
+  #card .wider { position: absolute; top: 10px; right: 44px; padding: 1px 8px; }
+  #card { width: 440px; background: #10172bf5; }
+  #card.wide { width: min(780px, 58vw); }
+  .reply { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.55; }
+  .reply.dim { color: var(--dim); font-style: italic; }
+  .reply p { margin: 0; }
+  .reply h4 { margin: 6px 0 0; font-size: 13.5px; color: var(--path); }
+  .reply ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+  .reply code { font: 12px ui-monospace, Menlo, monospace; background: #0b1122; border: 1px solid #1c2440; border-radius: 4px; padding: 0 4px; }
+  .reply pre { margin: 0; font: 12px/1.45 ui-monospace, Menlo, monospace; background: #0b1122; border: 1px solid #1c2440; border-radius: 8px; padding: 9px 11px; overflow: auto; white-space: pre; }
+  .reply .steps { display: flex; flex-wrap: wrap; gap: 5px; opacity: .8; }
+  .reply .steps span { background: #1a2340; border-radius: 6px; padding: 0 7px; font-size: 11px; color: var(--dim); }
+  #bReader.off, #bFold.off { opacity: .55; }
+  #bGoal { flex: 0 1 auto; min-width: 0; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-style: dashed; color: var(--dim); }
+  #bGoal.set { border-style: solid; border-color: #e2b46c88; color: #e2b46c; }
+  #bPins { color: #e2b46c; display: none; }
+  #bPins.some { display: inline-block; }
+  #stats .cost { cursor: help; border-bottom: 1px dotted var(--faint); }
+  #pop { position: fixed; top: 60px; z-index: 9; display: none; flex-direction: column; gap: 8px; width: 380px; background: #10172bf7; border: 1px solid var(--line); border-radius: 14px; padding: 13px; box-shadow: 0 20px 60px #000b; }
+  #pop.open { display: flex; }
+  #pop h3 { margin: 0; font-size: 13.5px; }
+  #pop p { margin: 0; color: var(--dim); font-size: 12px; }
+  #pop textarea, #card textarea.note { width: 100%; resize: vertical; min-height: 54px; background: #0b1122; border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; outline: none; }
+  #pop textarea:focus, #card textarea.note:focus { border-color: #e2b46c; }
+  #pop .row { display: flex; gap: 7px; justify-content: flex-end; }
+  #pop button.wide { text-align: left; }
+  #card .star { margin-left: auto; margin-right: 62px; padding: 0 8px; font-size: 11.5px; }
+  #card .star.on { color: #e2b46c; border-color: #e2b46c88; }
+  #card .road.sub { margin-left: 18px; width: calc(100% - 18px); }
+  #card .road.sub2 { margin-left: 36px; width: calc(100% - 36px); }
+  #card .road em { color: var(--k); font-style: normal; font-weight: 600; display: block; font-size: 12px; }
+  .chip .nope { opacity: 0; cursor: pointer; transition: opacity .15s; }
+  .chip:hover .nope { opacity: 1; }
+  .chip .nope circle { fill: #0c1222; stroke: var(--faint); }
+  .chip .nope text { fill: var(--dim); font-size: 10px; text-anchor: middle; pointer-events: none; }
+  .chip .nope:hover circle { stroke: #ff7a6b; }
+  .chip .nope:hover text { fill: #ff7a6b; }
+  #race .turn { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid #1c2440; }
+  #race .turn:last-child { border-bottom: 0; }
+  #race .turn h4 { margin: 0; font-size: 12px; color: var(--dim); letter-spacing: .04em; }
+  #race .body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+  #race .list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+  #race .srow { display: flex; align-items: center; gap: 12px; text-align: left; background: transparent; border-color: transparent; }
+  #race .srow:hover { border-color: var(--line); background: #141c36; }
+  #race .srow .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  #race .srow .m { color: var(--dim); font-size: 12px; white-space: nowrap; }
+  #race .srow .bar { height: 4px; border-radius: 4px; background: var(--left); flex: none; }
+  #race .srow.own .bar { background: var(--path); }
+  #race .srow .tag { border: 1px solid var(--path); color: var(--path); border-radius: 20px; padding: 0 7px; font-size: 11px; }
+  #race .srow .tag.v { border-color: #e2b46c; color: #e2b46c; }
+  #race .srow .from { color: var(--faint); }
+  body.shared #bSum, body.shared #bBell, body.shared #bGoal, body.shared #bSess, body.shared #bShare, body.shared #bCurrent, body.shared #conn { display: none; }
+  .node.cap .capbox { fill: #101831; stroke: var(--left); stroke-width: 1.6; stroke-dasharray: 3 3; }
+  .node.cap.on .capbox { stroke: var(--path); fill: #0d2b33; }
+  .node.cap .capn { fill: var(--dim); font-size: 11.5px; font-weight: 600; pointer-events: none; }
+  .node.cap.on .capn { fill: var(--path); }
+  .node.cap:hover .capbox { stroke: #fff; stroke-dasharray: none; }
+  .node .pinmark { fill: #e2b46c; font-size: 13px; pointer-events: none; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+  .node.comparing .pick { stroke: #e2b46c; opacity: 1; }
+  .stubg.raced .stubtip { fill: var(--k); opacity: 1; }
+
+  .chip.picked .pill { fill: color-mix(in srgb, var(--k) 45%, #0c1222); stroke-width: 2.6; }
+  .chip.racing .pill { animation: breathe .9s ease-in-out infinite; }
+  .chip .lands { fill: var(--ink); font-size: 11px; font-weight: 600; }
+  .chip .flag { cursor: pointer; }
+  .chip .flag circle { fill: #0c1222; stroke: #e2b46c; stroke-width: 1.3; opacity: .45; transition: opacity .15s; }
+  .chip .flag text { fill: #e2b46c; font-size: 10px; text-anchor: middle; opacity: .6; pointer-events: none; }
+  .chip .flag:hover circle, .chip.picked .flag circle { opacity: 1; }
+  .chip.picked .flag circle { fill: #e2b46c; }
+  .chip.picked .flag text { fill: #1c1503; opacity: 1; }
+  .chip .landsg { cursor: pointer; }
+  .chip .landsg:hover .lands { fill: var(--k); }
+  .racebtn rect { stroke: #e2b46c; }
+  .racebtn text { fill: #e2b46c; }
+  .racebtn:hover rect { fill: #33290f; }
+  #race { position: fixed; inset: 100px 28px 24px 28px; z-index: 8; display: none; flex-direction: column; gap: 12px; background: #0b1020f5; border: 1px solid #e2b46c55; border-radius: 18px; padding: 18px 20px; box-shadow: 0 30px 90px #000c; backdrop-filter: blur(16px); }
+  #race.open { display: flex; animation: slide .22s ease-out; }
+  #race .top { display: flex; align-items: baseline; gap: 14px; }
+  #race h2 { margin: 0; font-size: 17px; }
+  #race .top p { margin: 0; color: var(--dim); flex: 1; }
+  #race .cols { flex: 1; min-height: 0; display: grid; gap: 14px; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  #race .col { min-height: 0; display: flex; flex-direction: column; gap: 9px; background: color-mix(in srgb, var(--k) 6%, #0f1528); border: 1px solid color-mix(in srgb, var(--k) 45%, transparent); border-radius: 14px; padding: 14px; }
+  #race .badge { align-self: flex-start; border: 1px solid var(--k); color: var(--k); border-radius: 20px; padding: 0 9px; font-weight: 600; font-size: 11.5px; }
+  #race h3 { margin: 0; font-size: 15px; }
+  #race .ask { color: var(--dim); border-left: 2px solid var(--k); padding-left: 10px; font-size: 12.5px; }
+  #race .where { color: var(--k); font-weight: 700; font-size: 13.5px; }
+  #race .reply { flex: 1; min-height: 0; overflow: auto; }
+  #race .col button { align-self: stretch; }
+
+  #composer {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(680px, calc(100vw - 480px)); min-width: 380px; z-index: 6;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; backdrop-filter: blur(14px);
+    box-shadow: 0 16px 50px #0009; display: flex; flex-direction: column; gap: 7px; transition: border-color .2s;
+  }
+  #composer:focus-within { border-color: #3f4d80; }
+  #composer.armed { border-color: var(--k, var(--path)); }
+  #from { display: none; align-items: center; gap: 8px; font-size: 11.5px; color: var(--dim); }
+  #composer.armed #from { display: flex; }
+  #from .badge { border: 1px solid var(--k); color: var(--k); border-radius: 20px; padding: 0 8px; font-weight: 600; white-space: nowrap; }
+  #from .why { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #from button { padding: 0 7px; font-size: 11px; }
+  #draft { width: 100%; resize: none; background: transparent; border: 0; outline: none; font-size: 14px; line-height: 1.4; max-height: 150px; }
+  #draft::placeholder { color: var(--faint); }
+  #composer .row { display: flex; align-items: center; gap: 8px; }
+  #composer .row span { flex: 1; color: var(--faint); font-size: 11.5px; }
+  body.readonly #composer { display: none; }
+  #bStop { display: none; border-color: #ff7a6b88; color: #ff7a6b; }
+  body.busy #bStop { display: inline-block; }
+  #bAttach { padding: 3px 8px; }
+  #atts { display: none; flex-wrap: wrap; gap: 6px; }
+  #atts.some { display: flex; }
+  #atts span { background: #1a2340; border: 1px solid var(--line); border-radius: 8px; padding: 1px 4px 1px 9px; font-size: 12px; display: flex; align-items: center; gap: 4px; }
+  #atts span.pending { opacity: .55; }
+  #atts button { padding: 0 5px; border: 0; background: transparent; color: var(--dim); }
+  #cmds { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); display: none; flex-direction: column; gap: 2px; background: #10172bf7; border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 16px 50px #000b; max-height: 300px; overflow: auto; }
+  #cmds.open { display: flex; }
+  #cmds button { display: flex; gap: 12px; text-align: left; background: transparent; border-color: transparent; align-items: baseline; }
+  #cmds button:hover, #cmds button.first { background: #1a2340; }
+  #cmds b { font: 600 12.5px ui-monospace, Menlo, monospace; color: var(--path); white-space: nowrap; }
+  #cmds span { color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #composer.dropping { border-color: var(--path); border-style: dashed; }
+  #wait { position: fixed; left: 50%; top: 124px; transform: translateX(-50%); z-index: 7; display: none; flex-direction: column; gap: 2px; align-items: center; max-width: min(760px, 80vw); background: #2a1f08f5; border: 1px solid #e2b46c; border-radius: 16px; padding: 10px 18px; box-shadow: 0 14px 44px #000b; animation: breathe 2.4s ease-in-out infinite; }
+  #wait.on { display: flex; }
+  #wait b { color: #e2b46c; font-size: 14px; }
+  #wait code { font: 12px ui-monospace, Menlo, monospace; color: var(--ink); background: #0b1122; border-radius: 6px; padding: 1px 7px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+  #wait span { color: var(--dim); font-size: 12px; }
+  .nowdot.waiting .pulse { stroke: #e2b46c; }
+  .nowdot.waiting .core { fill: #e2b46c; }
+  .reply .live { border-left: 2px solid #e2b46c; padding-left: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .reply .live::after { content: '▍'; color: #e2b46c; animation: breathe .9s step-end infinite; }
+  .ranout { flex: 1; min-height: 0; overflow: auto; }
+  #bBell.off { opacity: .55; }
+  pre.diff { margin: 0; font: 11.5px/1.5 ui-monospace, Menlo, monospace; background: #0b1122; border: 1px solid #1c2440; border-radius: 8px; padding: 8px 10px; overflow: auto; max-height: 340px; white-space: pre; }
+  pre.diff span { display: block; }
+  pre.diff .add { color: #6fd3dc; background: #6fd3dc12; }
+  pre.diff .del { color: #ff8f82; background: #ff7a6b12; }
+  pre.diff .at { color: #8490b3; }
+  .edits { display: flex; flex-direction: column; gap: 6px; }
+  .edits:empty { display: none; }
+  .edits .file { font: 600 11.5px ui-monospace, Menlo, monospace; color: var(--dim); margin-top: 4px; }
+  #race .acts { display: flex; flex-wrap: wrap; gap: 7px; }
+  #race .acts button.primary { flex: 1; }
+  #pop .pinrow { display: flex; gap: 6px; align-items: stretch; }
+  #pop .pinrow .wide { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  #pop .pinrow span { color: var(--dim); font-size: 12px; }
+  #race .askbody { max-width: 760px; width: 100%; align-self: center; }
+  #race .q { font-size: 15px; font-weight: 600; }
+  #race .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  #race .opt { display: flex; flex-direction: column; gap: 2px; text-align: left; min-width: 150px; max-width: 340px; }
+  #race .opt span { color: var(--dim); font-size: 12px; }
+  #race .opt.on { border-color: var(--path); background: #0d2b33; }
+  #race textarea.note { width: 100%; min-height: 44px; resize: vertical; background: #0b1122; border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; outline: none; }
+  #race > .acts { justify-content: center; }
+
+  #mini { position: fixed; left: 14px; bottom: 16px; width: 210px; height: 84px; z-index: 5; background: #0b1020d9; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+  #mini .m-on { fill: none; stroke: var(--path); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  #mini .m-off { fill: none; stroke: var(--left); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  #mini .m-view { fill: #ffffff14; stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  #mini .m-now { stroke: #c9d3f5; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 2 3; }
+
+  #legend { position: fixed; right: 14px; bottom: 16px; z-index: 4; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--dim); background: #0b1020d9; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; }
+  #legend .t { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); margin-bottom: 2px; }
+  #legend div.k { display: flex; gap: 8px; align-items: center; }
+  #legend i { color: var(--k); font-style: normal; font-weight: 700; width: 12px; text-align: center; }
+  #legend b { margin-left: auto; padding-left: 14px; color: var(--ink); }
+  body.carded #legend { display: none; }
+
+  #tip { position: fixed; z-index: 9; pointer-events: none; max-width: 330px; background: #060914f2; border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; font-size: 12px; display: none; box-shadow: 0 10px 30px #000a; }
+  #tip b { display: block; margin-bottom: 2px; }
+  #tip .k { color: var(--k); font-weight: 700; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+  #tip span { color: var(--dim); display: block; }
+  #toast { position: fixed; left: 50%; top: 128px; transform: translateX(-50%); z-index: 9; background: #1a2340; border: 1px solid #3a4775; border-radius: 22px; padding: 7px 16px; display: none; box-shadow: 0 10px 30px #000a; max-width: 70vw; }
+  #veil { position: fixed; inset: 84px 0 0 0; z-index: 2; display: none; align-items: center; justify-content: center; text-align: center; color: var(--dim); font-size: 15px; pointer-events: none; }
+  #veil.on { display: flex; }
+  #veil b { color: var(--ink); display: block; font-size: 19px; margin-bottom: 6px; }
+  #banner { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 6; display: none; gap: 10px; align-items: center; background: var(--panel); border: 1px solid #e2b46c66; border-radius: 22px; padding: 7px 8px 7px 16px; }
+  body.readonly #banner { display: flex; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img class="logo" alt="" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwQDAwQEBAQFBQQFBwsHBwYGBw4KCggLEA4RERAOEA8SFBoWEhMYEw8QFh8XGBsbHR0dERYgIh8cIhocHRz/2wBDAQUFBQcGBw0HBw0cEhASHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBz/wAARCABgAGADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD4dp6qWpoGTV2GLOK60jCTsNjgz2qytqT2q9bWm7GBXaeD/A1z4p1DyIz5VrCvm3NywyIY84z7kngDufxrWML6I5KtdQV2zz82hx0qvJb7e1fSXxr+AT+ALbSte0hZ5fDWpQx8zNuktJygJjkOB15KnHqOwz4TdWRQkYocbihX5jmXj21HWncQ7SeKz5F2ms2rHXCVxlHSlpKRYUUUuKQx0Iy1a9pHk1lQfere0uMz3EUS/edgo/GriYVLnQaXYPN9yNm2jJ2jOB619W/C/wAP6dFpWieG5I2ilvoBfXtwoyTI6s4jI4JxEFx/dYt61yPg+w0yTQli0VbaBwRHdrOCZHP15+U8/Su60fWRp8/n2/ly61HK8t1GxG5Rypj44JYE4I6DGOtduFSm2k9Twcc5qyiup9AayujeI/C11azKt3pWqQrZvaTDPlykAIzdxjGdw544r83fEXh+XSLu6s5yrS20rwuy/dZlJU4PpkGvvDTfENjDp9vcx4bTtRxvkkHMBywTPoyuDn2FcP4jj0vWdZ13TtUsDe6Vdb5pCvyiGVUDMEYDghuPUZrFwdOLdtjDCYmcmoz0f69f8z4RvoQCaxLhcZrs/FdgNN1i9tAG2QysqlupXsfyxXH3Pespdz6GiynS0UVkdQUUUYoGOiOGrs/Clmx33pTckRAH9TVHRPD9rcadJdXjSCQ/6tFOOOxro9Mgms4obS1VzJcZUR+o/H8eaq9jNq7PQ9J1f7EthawBFneZZ5GPPQk7SO+emD2r33U/Eek6x4TuDHaRQ6rCDJbyxRZMcgXcHVzzt4wVxkgke9fOej2Q0LxDax67YGa3lXLAPjg/xIwPJFevXsUWnLp+o2jx3Wiyuga3lk3NtxhOOu3JHXofUVz1pR0kt+jM1Tbl5dUehadoeoX/AIVttNk1DTIzM63f7uUyySKfmBTaCp5Y9+1c5b3etRed4X1azFvc3YVLVHVjG64JadWHD5OSfcevFdL8NPHUUvia+0l7SIWvlLdQLn5onEgSTYOg3b93y4+4M9as/Hq6u9X8L6bfxK8V9psrTKYRyqEbXfI6cgE/Wu2c5Yinta+p4sIQw2IcJO//AAT5n+LHgKzg1KO6S/mmUMIJZCgBkIz0xwMYIrhPGPw1is9Bt9R0uTzJgu6SINkMuM5B9R+tezanbXHiSK8SxiimEbpOwmbjeRkoPXOPbrXDeajoLW0wVuQVWN2AMcgPI/Hpj1rmpyfKoyex7Oz5kj58or0C88CrFqMvmx3IDbn8kjbt9ffiuU1vR20qcbCWt3+4x6g+hq7aXRrGabsZfFFJRSND0FQJI4trEbsHB4C/Wuh8H38MF5N9sEZEh2+Y3VEA42+nOa5HRr+a+k3SJi344bjd64Nb8Wmm6u7ONFW3WeQIHmYgL7nHQDFTzJPlZgpO9md9pcI8c3Z8/UmtVsgVt4yo5UdSST9MgVtveyxaNPpLIGYIIFYkKA4brk9iOQfeprX4aDQ9Ii1fTtYW62ZkfeFCzcfMIzn72Oxzn2rB1fT7qS7t7qDVYRp1+VLSbCpU7M4K9SD0GPxrmVSnKahffZeZpOLgrnovwhiupPFOj3RJe6e3uo1VYyXR1GVDAjGSSv4GvWrXS5fEulazAVmd7qwnZIM7irFRlSPcxAfUkHk1yfwWm0PwzeG9c3t7qNxGsYRQdqADaHAJ+8QWGMnGR0HA9ti8eeGI0L6G9p9vVNhgCYkJ35KbQOWJJOAeua9O0oe7Y+exE4Tn7S+iPku60bX/AAvYWo/sya0e9UtKfs+5Bk8jepyVUbSB15YE8VjXlv4bs3tjp0c8WryShLie45idT94sDkY7ggDGBX0/46nh8UrNeXNm8drauvmmWUxOzY27Sy52gHHBU5IGa8rtfh9qXiSCa4haa7jR9r/Z/LKAbeC0RG7Az1xjPSolhadRXk7PqbxzR/Da6+ZyOqeFtIvreKeXX7S41Wb5ofsqFi4IHBVSWx3yRx+dcFrnw7mgs5J9UsJraJ2yzKqvCPwByvbk4Fe6j4OHw5pZ1uTUZIIxsWK+soir2rk9XHdD0JB4rzrxLqepatcTaDr+pNbvGjxTSqB++xyrk/xZHc8Yx3rheDnR1hLT8j0qNejiNI3T/rU8H1XwZGJGhihaKUZYMgyGGM5x6Yrmn8LamGbyrZ51BwPLGSfw616zYaKjtP8AatXhBiYxRrJF8pC/xA5710XhiGPVEQf2ffTscqnkxFxu9OaJ1ZwWkbs2jCa3eh43pEiRwCOaUbsZCk/IF/2W749DW6dZc3NnHGSRHuLlgcbscDP0zXmkdxNEpSOR1Vuqg8Gu/wBGby7dLNrMzS7QHbI575BJ61vJa33Dks7no/hXWljW5E7hYg0chRjtXcfkPPoeK39OGnafNEZ7drpY5P3JmYmNkyQO+FPPGeMVwmjy6JPif7SLWeBC6+Y4bDgZ+aM/ePX3/Gur8N69o1iDL4gdvtJy8ZuI90RQ8g46KfWuCspVZ3hdW3NI+9Y72LS7TV7sywTR6VaFRuS1YTec3YlMbARzyMk1py6hrGlXNrptvqFzdaY/yM9wnkrFjkjjh/oMGqFqtjr6JNoxezjx5kkqjbDIuPT1568VknxBpOg3kdjq1q2qxzbvLnXBjZx2Kt07cgkegopYnEwlyxd0Z1sHRq6zgvU9CW2u7Zy6RWF6VYM0SJLG5HU/MzMucf3lI/nXW2XjjQZNH1S58M28dtrelorKbiNA0jL9/G0ld49QSrA9PT5z1fxlqB1qXTY7+4tNEvUUJavOTFGe43HnHBOP0rqfAp0Pwn4ieXWJX1CyuQPKks8hI5duCCP4wQMgjHI75rvw1Wblas732OHGZfRjBzoxs1ues6fqvif4hahbX2nWoNreIxeJ2xC/RJ1x0wQVbB7gY5qTxt8K/CBs7PTZ7maHXLe3iWWOEI7TKD5W5Y3GC3z8EEHgd+RZb4v6FHDBF4ZjUiBFk+VFUM33QByPmxk9+g471zuq+NZfEsDR3KG8afAnla3cLER/CGIPOOuAK7+WTeisjyvbeyva9zyXxB4b1GKS6EamOxtnw6NbKsKjsRGc47ep5qSJhdwRRalrN5cuiCOO3s0SGJYwOQ3AyO2MfjXoFla+FbuNhqF9HuUErHb2XzY9DIT+uKxdR1q1WCWGyW9fToSvnPaQ7UzjHLAZBx156dq6G4R1en4GUatSq+RJv0PhyN2jdXU4ZTkH0NbNj4int5g048wZ6jgj8qxKK8s+sOj1DxC885NqfkdlZy69WHT/AD7Vp3WrySRW9nNc/aDIuImjORg9cjqOnSuKzQrFGDKSrA5BHUUbgey6HbW01rLcQaq9tfQLlYyn+s44H5/41c1XWJL1LaaNfNmjcM8ecbBggg9hXllh4rurIqdiuQwJPTOM8frTp/EZ1LU/MuGkgtZsLOITguKnl6id7WR63c2g1WK1Q3MaNHlk+bGO2T25GB/30fSuo0qweHT3tLrQEnMfzC7in5TP8YB5yOOleQQ6rDHLbS6PemRI1CvbXbhgQOABxxwf5V1Nr40GkxPeXqSSShdu7fkKPT3Gf6VxVYV4/A7mUZtPU625j0nT1gmgkuNSDkCeMcTwH1TjbyeCrD3BFdfpWjQeIoRcxXUenQbQixlllmz3L/NtBz2H6V5+3jmwnsHnQQkyLnk8Eeh5HauE1fx3bW0yTWZyJc7vIJxj65A69q1o4rFSjySuvPczdGjKXM43PcrjxXrek3zWH2kaiVRl2xYkikjPykEcEccEdfQ1c0yy0gxr5Y1lIJOZgksUanJyQmULDHTJbPvXiGjeNNP1Jw80kSTbSPKLtER6HI6n2FbE3xZh0pPs0zR3UQ+VkjPzdOh9RUYuvi5pRgl9xFLD06cm4pq5/9k=">
+    <span class="word">BRAIDWAY</span>
+    <div id="titles" style="min-width:0"><h1 id="title"></h1><p id="here"></p></div>
+    <button id="bGoal" class="ghost" title="Say what you are after: the suggested roads are weighed against it">◎ Set a goal</button>
+  </div>
+  <div class="tools">
+    <input id="q" placeholder="Search the map   /" autocomplete="off" spellcheck="false">
+    <button id="bPins" title="Jump between pinned turns">★</button>
+    <button id="bSum" title="Where this session stands: decided, still open, left behind">Summary</button>
+    <button id="bSess" title="Every session of this project, and how they branch">Sessions</button>
+    <button id="bShare" title="Save this map as a page to share">Share</button>
+    <button id="bFold" title="Fold long plain stretches into chapters (c)">Fold: on</button>
+    <button id="bReader" title="Open each reply as it lands (r)">Reader: on</button>
+    <button id="bOut" title="Zoom out (-)">−</button><button id="bIn" title="Zoom in (+)">+</button>
+    <button id="bFit" title="Fit everything (f)">Fit</button>
+    <button id="bNow" title="Back to now (n)">Now</button>
+    <button id="bBell" class="ghost" title="A tone and a notification when Claude finishes or needs you">🔕</button>
+    <span id="conn" title="Connection to Claude Code"></span>
+  </div>
+</header>
+<div id="time">
+  <button id="bPlay" title="Replay the session (space)">▶ Replay</button>
+  <input id="scrub" type="range" min="0" max="0" value="0" step="1">
+  <div id="stats"></div>
+  <span id="tLabel"></span>
+</div>
+
+<svg id="stage">
+  <defs>
+    <linearGradient id="aurora" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#6fd3dc" stop-opacity=".075"/>
+      <stop offset=".35" stop-color="#5ad1ff" stop-opacity=".03"/>
+      <stop offset="1" stop-color="#94c6ba" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g id="world">
+    <g id="lBack"></g><g id="lHalo"></g><g id="lEdges"></g><g id="lFuts"></g><g id="lNodes"></g><g id="lFx"></g>
+  </g>
+</svg>
+<div id="axis"><span>← the road behind</span><b>now</b><span>what could be →</span></div>
+<div id="veil"><div><b id="veilTitle">Waiting for Claude Code…</b><span id="veilText">Run <kbd>/braidway</kbd> in a Claude Code session to open this page with its key.</span></div></div>
+
+<aside id="card"></aside>
+
+<section id="composer">
+  <div id="from"><span class="badge" id="fromBadge"></span><span class="why" id="fromWhy"></span><button id="bReset" class="ghost" title="Back to writing from now">×</button></div>
+  <div id="cmds"></div>
+  <textarea id="draft" rows="1" placeholder="Pick a road, write your own, or type / for a command…"></textarea>
+  <div id="atts"></div>
+  <div class="row"><button id="bAttach" class="ghost" title="Attach files (or drop or paste them here)">📎</button><input id="file" type="file" multiple hidden><span id="hint">Sends to your Claude Code session · <kbd>⌘↵</kbd></span><button id="bStop" title="Stop what Claude is doing">■ Stop</button><button id="bFill" title="Put it in Claude Code's prompt box without sending">To prompt box</button><button id="bSend" class="primary">Send</button></div>
+</section>
+<div id="wait"></div>
+<div id="banner"><span>Viewing an earlier session (read-only)</span><button id="bCurrent" class="primary">Back to current</button></div>
+
+<svg id="mini" preserveAspectRatio="xMidYMid meet"></svg>
+<div id="legend"></div>
+<section id="race"></section>
+<div id="pop"></div>
+<div id="tip"></div>
+<div id="toast"></div>
+
+<script>
+'use strict'
+const NS = 'http://www.w3.org/2000/svg'
+const $ = s => document.querySelector(s)
+const FONT = 'ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+const KINDS = {
+  deeper: { c: '#7aa2ff', g: '↓', n: 'Go deeper' },
+  challenge: { c: '#ff7a6b', g: '↺', n: 'Challenge it' },
+  sideways: { c: '#b693ff', g: '⇢', n: 'Step sideways' },
+  'zoom-out': { c: '#e2b46c', g: '◎', n: 'Zoom out' },
+  wildcard: { c: '#ff6ad5', g: '✦', n: 'Wildcard' },
+  asked: { c: '#ffb86b', g: '◆', n: 'The other answer' },
+}
+const kindOf = k => KINDS[k] || KINDS.sideways
+const DX = 176, SLOT = 160, FH = 50, COL = 290, NOWGAP = 96, FANGAP = 118
+
+const qs = new URLSearchParams(location.search)
+const DEMO = qs.has('demo')
+const STILL = qs.has('still')
+const staticEl = document.getElementById('static')
+const SHARED = !!staticEl // a saved copy of a map: it shows, and does nothing
+let KEY = qs.get('t') || sessionStorage.getItem('braidway-key') || ''
+if (qs.get('t')) {
+  sessionStorage.setItem('braidway-key', KEY)
+  history.replaceState(null, '', location.pathname + (DEMO ? '?demo' : ''))
+}
+
+const stage = $('#stage'), world = $('#world')
+const L = { back: $('#lBack'), halo: $('#lHalo'), edges: $('#lEdges'), futs: $('#lFuts'), nodes: $('#lNodes'), fx: $('#lFx') }
+const svg = (tag, attrs, text) => {
+  const e = document.createElementNS(NS, tag)
+  for (const k in attrs) e.setAttribute(k, attrs[k])
+  if (text !== undefined) e.textContent = text
+  return e
+}
+const html = (tag, cls, text) => {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text !== undefined) e.textContent = text
+  return e
+}
+const cut = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t)
+const ctx = document.createElement('canvas').getContext('2d')
+const widthOf = (t, font) => { ctx.font = font; return ctx.measureText(t).width }
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
+const wob = (id, amp) => ((hash(id) % 1000) / 1000 - 0.5) * 2 * amp
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+const toolName = t => t.replace(/^mcp__.*__/, '')
+
+let S = null            // the newest state from Claude Code
+let G = null            // its layout
+let P = new Map()       // where everything is drawn right now
+let NOW = null          // the now marker's place, in world units
+let cam = { x: 0, y: 0, k: 1 }
+let follow = true
+let replay = null       // a turn's index while replaying; null when live
+let sel = ''
+let query = ''
+let target = { mode: 'now' }
+let ticks = 0
+let noteSeen = -1
+const replies = new Map() // what Claude wrote in a turn, whole, by turn id
+let cardId = ''           // the turn whose card is open
+let reader = sessionStorage.getItem('braidway-reader') !== 'off'
+let racePick = null       // the roads picked to race (their indices), while picking
+let lastRead = 0
+let liveText = ''         // the words of the reply now arriving
+let landing = false       // the step has ended: its words show until the settled reply comes
+let commands = []         // the session's slash commands, for the message box
+let files = []            // what is attached to the next message: { name, path }
+const editsBy = new Map() // the changes a turn made to files, by turn id
+const diffs = new Map()   // what an agent changed down a road it tried for real, by turn and road
+const chapterTitles = new Map() // names for folded stretches, by the stretch's key
+const chaptersAsked = new Set()
+let alerts = localStorage.getItem('braidway-alerts') === 'on'
+let tone = null           // the audio context, once the person has turned alerts on
+let W = 0, H = 0
+
+/* ───────────────────────────── layout ───────────────────────────── */
+
+const KEEP_TAIL = 8   // the newest turns of the path are never folded
+const MIN_RUN = 3     // a chapter holds at least this many turns
+let folding = sessionStorage.getItem('braidway-fold') !== 'off'
+const unfolded = new Set()
+let lastRep = null
+let generation = 0
+let comparePick = ''
+
+function layout(state) {
+  const order = state.nodes.map((n, i) => ({ ...n, i, kids: [], parent: null }))
+  const by = new Map(order.map(n => [n.id, n]))
+  for (const n of order) {
+    const p = n.up ? by.get(n.up) : null
+    if (p) { n.parent = p; p.kids.push(n) }
+  }
+  const head = order.find(n => n.isHead) || order[order.length - 1] || null
+  const onPath = new Set()
+  for (let a = head; a; a = a.parent) onPath.add(a.id)
+  const pos = new Map()
+  const futs = []
+  const rep = new Map() // a folded turn's id → the chapter it is folded into
+  const empty = { gen: ++generation, order, by, head, onPath, pos, futs, rep, view: [], items: new Map(), futBy: new Map(), bounds: { x0: 0, y0: 0, x1: 1, y1: 1 } }
+  if (!head) return empty
+
+  // A long plain stretch (one road in, one road out, nothing marked) folds
+  // into a chapter, so a long session stays a map and not a ruler.
+  if (folding && replay === null) {
+    const pins = state.pins || {}
+    const tail = new Set()
+    for (let a = head, k = 0; a && k < KEEP_TAIL; k++, a = a.parent) tail.add(a.id)
+    const plain = n => !!n && n.kids.length === 1 && !!n.parent && n.parent.kids.length === 1 && !tail.has(n.id) &&
+      !(n.id in pins) && !n.asks.length && sel !== 'n:' + n.id && cardId !== n.id && comparePick !== n.id && !isHit(n)
+    for (const n of order) {
+      if (!plain(n) || plain(n.parent)) continue
+      const members = [n]
+      for (let c = n.kids[0]; plain(c); c = c.kids[0]) members.push(c)
+      const id = 'c:' + n.id
+      if (members.length < MIN_RUN || unfolded.has(id)) continue
+      const cap = { id, isCap: true, members, i: n.i, key: n.id + '>' + members[members.length - 1].id, label: n.label, tools: members.reduce((sum, m) => sum + m.tools, 0), isOn: onPath.has(n.id) }
+      for (const m of members) rep.set(m.id, cap)
+    }
+  }
+  const item = n => rep.get(n.id) || n
+  const view = []
+  for (const n of order) { const it = item(n); if (!it.isCap || it.members[0] === n) view.push(it) }
+  view.forEach((it, col) => {
+    const first = it.isCap ? it.members[0] : it, last = it.isCap ? it.members[it.members.length - 1] : it
+    it.col = col
+    it.vp = first.parent ? item(first.parent) : null
+    it.vk = last.kids.map(item)
+  })
+  const isOn = it => (it.isCap ? it.isOn : onPath.has(it.id))
+
+  const leaves = r => (r.kids && r.kids.length ? r.kids.reduce((s, k) => s + leaves(k), 0) : 1)
+  const fanH = head.roads.reduce((s, r) => s + leaves(r), 0) * FH
+  let cur = 0, fanY = 0
+  const place = n => {
+    let y
+    if (n === head) {
+      n.vk.filter((_, j) => j % 2 === 0).forEach(place)
+      const h = Math.max(SLOT, fanH + 44)
+      y = cur + h / 2; cur += h; fanY = y
+      n.vk.filter((_, j) => j % 2 === 1).forEach(place)
+    } else if (!n.vk.length) {
+      y = cur + SLOT / 2; cur += SLOT
+    } else {
+      const main = n.vk.find(isOn) || n.vk[n.vk.length - 1]
+      const rest = n.vk.filter(k => k !== main)
+      rest.filter((_, j) => j % 2 === 0).forEach(place)
+      const my = place(main)
+      rest.filter((_, j) => j % 2 === 1).forEach(place)
+      const ys = n.vk.map(k => pos.get('n:' + k.id).y0)
+      y = ((Math.min(...ys) + Math.max(...ys)) / 2 + my) / 2
+    }
+    pos.set('n:' + n.id, { x: n.col * DX, y: y + (n === head || n.isCap ? 0 : wob(n.id, 22)), y0: y })
+    return y
+  }
+  view.filter(it => !it.vp).forEach(place)
+
+  const nowX = (view.length - 1) * DX + NOWGAP
+  pos.set('now', { x: nowX, y: fanY })
+  let fy = fanY - fanH / 2
+  const fan = (roads, path, depth) => roads.forEach((road, j) => {
+    const p = [...path, j]
+    const key = 'f:' + head.id + ':' + p.join('.')
+    const label = road.lead || cut(road.text, 30)
+    const w = Math.min(236, Math.max(74, widthOf(label, '600 12.5px ' + FONT) + 44))
+    pos.set(key, { x: nowX + FANGAP + depth * COL, y: fy + (leaves(road) * FH) / 2 })
+    futs.push({ key, road, path: p, depth, w, label, parentKey: path.length ? 'f:' + head.id + ':' + path.join('.') : 'now' })
+    if (road.kids && road.kids.length) fan(road.kids, p, depth + 1)
+    else fy += FH
+  })
+  fan(head.roads, [], 0)
+
+  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
+  for (const [key, at] of pos) {
+    const extra = key.startsWith('f:') ? 330 : 0
+    b.x0 = Math.min(b.x0, at.x - 150); b.x1 = Math.max(b.x1, at.x + 60 + extra)
+    b.y0 = Math.min(b.y0, at.y - 90); b.y1 = Math.max(b.y1, at.y + 90)
+  }
+  return { gen: ++generation, order, by, head, onPath, pos, futs, rep, view, items: new Map(view.map(it => [it.id, it])), futBy: new Map(futs.map(f => [f.key, f])), bounds: b }
+}
+
+/** Asks Claude Code to name the folded stretches that have no name yet, once each. */
+function nameChapters() {
+  if (!G || SHARED || DEMO || !S.isCurrent) return
+  const list = G.view.filter(it => it.isCap && !chapterTitles.has(it.key) && !chaptersAsked.has(it.key)).slice(0, 12)
+  if (!list.length) return
+  for (const cap of list) chaptersAsked.add(cap.key)
+  act({ type: 'chapters', list: list.map(cap => ({ key: cap.key, turns: cap.members.map(m => cut(m.text.replace(/\s+/g, ' '), 140)) })) })
+}
+
+/** Lays the map out again after something that changes what is folded. */
+function relayout() {
+  if (!S) return
+  lastRep = G ? G.rep : null
+  G = layout(S)
+  if (sel && !G.pos.has(sel)) sel = ''
+  moveTo(G.pos)
+  if (cardId && card.classList.contains('open')) { const n = G.by.get(cardId); if (n) openCard(n) }
+  nameChapters()
+}
+/** Unfolds the chapter a turn is folded into, so the turn can be shown. */
+function reveal(n) {
+  const cap = G && G.rep.get(n.id)
+  if (!cap) return
+  unfolded.add(cap.id)
+  relayout()
+}
+
+/* ─────────────────────────── drawing: keyed ─────────────────────── */
+
+const reg = new Map()
+let stamp = 0
+function keyed(layer, key, make) {
+  let r = reg.get(key)
+  if (!r) {
+    r = { el: make(), sig: null }
+    r.el.setAttribute('data-key', key)
+    reg.set(key, r)
+    layer.appendChild(r.el)
+    if (r.el.animate && !STILL) r.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'ease-out' })
+  }
+  r.stamp = stamp
+  return r
+}
+const sweep = () => { for (const [key, r] of reg) if (r.stamp !== stamp) { r.el.remove(); reg.delete(key) } }
+const curve = (a, b) => {
+  const dx = b.x - a.x
+  if (dx <= DX * 1.05) return `M${a.x},${a.y} C${a.x + dx * 0.5},${a.y} ${b.x - dx * 0.5},${b.y} ${b.x},${b.y}`
+  // A long way on: bend to the new lane at once, then run straight along it.
+  return `M${a.x},${a.y} C${a.x + DX * 0.5},${a.y} ${a.x + DX * 0.5},${b.y} ${a.x + DX},${b.y} L${b.x},${b.y}`
+}
+const ancestors = n => { const set = new Set(); for (let a = n; a; a = a.parent) set.add(a.id); return set }
+const isHit = n => query !== '' && (n.text + ' ' + n.label + ' ' + n.gist).toLowerCase().includes(query)
+
+function draw() {
+  if (!G) return
+  stamp++
+  const live = replay === null
+  const upto = live ? G.order.length - 1 : replay
+  const headN = live ? G.head : G.order[replay]
+  const path = live ? G.onPath : ancestors(headN)
+
+  for (const n of G.view) {
+    const at = P.get('n:' + n.id)
+    if (!at) continue
+    const show = n.i <= upto ? '' : 'none'
+    const on = n.isCap ? n.isOn : path.has(n.id)
+    const a = n.vp && P.get('n:' + n.vp.id)
+    if (a) {
+      const d = curve(a, at)
+      const e = keyed(L.edges, 'e:' + n.id, () => svg('path'))
+      e.el.setAttribute('d', d)
+      e.el.setAttribute('class', 'edge ' + (on ? 'on' : 'off'))
+      e.el.style.display = show
+      if (on) {
+        const h = keyed(L.halo, 'h:' + n.id, () => svg('path', { class: 'halo' }))
+        h.el.setAttribute('d', d)
+        h.el.style.display = show
+      }
+    }
+    const g = keyed(L.nodes, 'n:' + n.id, () => svg('g'))
+    g.el.setAttribute('transform', `translate(${at.x},${at.y})`)
+    g.el.style.display = show
+    if (n.isCap) {
+      const sig = [G.gen, n.members.length, on, n.label, chapterTitles.get(n.key) || ''].join('|')
+      if (g.sig !== sig) { g.sig = sig; fillCap(g.el, n, on) }
+      continue
+    }
+    const isNow = n === headN
+    const pin = S.pins && n.id in S.pins ? 'p' + S.pins[n.id].length : ''
+    const sig = [G.gen, n.label, n.tools, on, isNow, live, n.via, isHit(n), sel === 'n:' + n.id, n.asks.length, pin, comparePick === n.id,
+      JSON.stringify(n.roads, (key, value) => (key === 'text' || key === 'why' || key === 'then' ? undefined : value))].join('|')
+    if (g.sig !== sig) { g.sig = sig; fillNode(g.el, n, on, isNow, live) }
+  }
+
+  const hp = headN && P.get('n:' + headN.id)
+  if (hp) {
+    const now = live && P.get('now') ? P.get('now') : { x: hp.x + NOWGAP, y: hp.y }
+    NOW = now
+    const d = curve(hp, now)
+    keyed(L.edges, 'e:now', () => svg('path', { class: 'edge on' })).el.setAttribute('d', d)
+    keyed(L.halo, 'h:now', () => svg('path', { class: 'halo' })).el.setAttribute('d', d)
+    const line = keyed(L.back, 'nowline', () => svg('line', { class: 'nowline' })).el
+    line.setAttribute('x1', now.x); line.setAttribute('x2', now.x)
+    line.setAttribute('y1', G.bounds.y0 - 3000); line.setAttribute('y2', G.bounds.y1 + 3000)
+    const glow = keyed(L.back, 'aurora', () => svg('rect', { fill: 'url(#aurora)', width: 2600 })).el
+    glow.setAttribute('x', now.x); glow.setAttribute('y', G.bounds.y0 - 3000)
+    glow.setAttribute('height', G.bounds.y1 - G.bounds.y0 + 6000)
+    const dot = keyed(L.nodes, 'nowdot', () => {
+      const g = svg('g')
+      g.append(
+        svg('circle', { class: 'pulse', r: 9 }), svg('circle', { class: 'pulse b', r: 9 }),
+        svg('circle', { class: 'spin', r: 15 }), svg('circle', { class: 'core', r: 6 }),
+        svg('text', { class: 'working', x: 0, y: 36, 'text-anchor': 'middle' }, ''),
+      )
+      return g
+    }).el
+    dot.setAttribute('transform', `translate(${now.x},${now.y})`)
+    const busy = live && S.busy
+    dot.setAttribute('class', 'nowdot' + (S.waiting && live ? ' waiting' : busy ? ' busy' : ''))
+    dot.querySelector('.working').textContent = S.waiting && live ? 'Waiting on you, in Claude Code' : busy ? (ticks > 0 ? `Claude is working · ${ticks} tool call${ticks === 1 ? '' : 's'}` : 'Claude is working…') : ''
+  }
+
+  if (live && G.head && hp) {
+    for (const f of G.futs) {
+      const at = P.get(f.key), from = P.get(f.parentKey)
+      if (!at || !from) continue
+      const parent = G.futBy.get(f.parentKey)
+      const start = { x: from.x + (parent ? parent.w : 0), y: from.y }
+      const dx = at.x - start.x
+      const e = keyed(L.futs, 'fe:' + f.key, () => svg('path', { class: 'fedge' })).el
+      e.setAttribute('d', `M${start.x},${start.y} C${start.x + dx * 0.5},${start.y} ${at.x - dx * 0.5},${at.y} ${at.x},${at.y}`)
+      e.style.setProperty('--k', kindOf(f.road.kind).c)
+      const c = keyed(L.futs, f.key, () => svg('g'))
+      c.el.setAttribute('transform', `translate(${at.x},${at.y})`)
+      const sig = [G.gen, f.label, f.w, f.road.kind, (f.road.kids || []).length, (f.road.then || []).join('~'), sel === f.key, S.charting === f.key, !!f.road.isDeep, isPicked(f), isRacing(f), f.road.preview ? f.road.preview.lands + '!' : ''].join('|')
+      if (c.sig !== sig) { c.sig = sig; fillChip(c.el, f) }
+    }
+    const now = P.get('now')
+    if (now && G.head.roads.length === 0 && S.isCurrent) {
+      if (S.charting === G.head.id) {
+        for (let i = 0; i < 5; i++) {
+          const y = now.y + (i - 2) * 44
+          keyed(L.futs, 'sk:' + i, () => svg('path', { class: 'skel' })).el
+            .setAttribute('d', `M${now.x},${now.y} C${now.x + 70},${now.y} ${now.x + 60},${y} ${now.x + 150},${y}`)
+        }
+        const t = keyed(L.futs, 'sk:t', () => svg('text', { class: 'skeltext' }, 'charting the roads ahead…')).el
+        t.setAttribute('x', now.x + 164); t.setAttribute('y', now.y + 4)
+      } else if (!S.busy) {
+        const h = keyed(L.futs, 'hint', () => {
+          const g = svg('g', { class: 'hint' })
+          g.append(svg('rect', { x: 0, y: -15, width: 214, height: 30, rx: 15 }), svg('text', { x: 16, y: 4 }, '✦  Chart the roads ahead'))
+          g.addEventListener('click', ev => { ev.stopPropagation(); act({ type: 'chart', id: G.head.id }) })
+          return g
+        }).el
+        h.setAttribute('transform', `translate(${now.x + 46},${now.y})`)
+      }
+    }
+  }
+  if (live && G.head && hp && S.isCurrent && P.get('now')) {
+    const now = P.get('now')
+    let low = now.y + (G.head.roads.length ? 0 : 30)
+    for (const f of G.futs) { const at = P.get(f.key); if (at) low = Math.max(low, at.y) }
+    const isDeep = S.charting === 'deep'
+    const b = keyed(L.futs, 'deepbtn', () => {
+      const g = svg('g')
+      g.append(svg('rect', { x: 0, y: -14, width: 232, height: 28, rx: 14 }), svg('text', { x: 15, y: 4 }, ''))
+      g.addEventListener('click', ev => {
+        ev.stopPropagation()
+        if (S.charting) return toast('Still charting: one moment.')
+        if (S.busy) return toast('Claude is mid-turn: try once it finishes.')
+        act({ type: 'deep' }); toast('Asking Claude itself, with the whole conversation in view…')
+      })
+      g.addEventListener('pointermove', ev => tip(ev, 'Full context', 'Chart the roads with everything Claude knows', 'Uses your session\'s own model with the code, tool results and your instructions in view. Better roads; costs about what reading one turn costs.', '#6fd3dc'))
+      g.addEventListener('pointerleave', hideTip)
+      return g
+    }).el
+    b.setAttribute('class', 'deepbtn' + (isDeep ? ' busy' : ''))
+    b.querySelector('text').textContent = isDeep ? '◆  Claude is reading it all…' : '◆  Chart with full context'
+    b.setAttribute('transform', `translate(${now.x + FANGAP},${low + 52})`)
+    if (G.head.roads.length) {
+      const racing = typeof S.charting === 'string' && S.charting.startsWith('race:')
+      const picked = racePick ? racePick.size : 0
+      const r = keyed(L.futs, 'racebtn', () => {
+        const g = svg('g')
+        g.append(svg('rect', { x: 0, y: -14, width: 226, height: 28, rx: 14 }), svg('text', { x: 15, y: 4 }, ''))
+        g.addEventListener('click', ev => {
+          ev.stopPropagation()
+          if (S.charting) return toast('Still working: one moment.')
+          if (S.busy) return toast('Claude is mid-turn: preview the roads once it finishes.')
+          if (!racePick || racePick.size === 0) return toast('Tick the + on up to three roads first, then press this.')
+          act({ type: 'race', id: G.head.id, picks: [...racePick] })
+          toast('Previewing: Claude drafts where each road leads. Nothing is sent or changed.')
+          racePick = null; draw()
+        })
+        g.addEventListener('pointermove', ev => tip(ev, 'Preview', 'See where up to three roads lead before you choose', 'Claude drafts an answer to each at once, with the whole conversation in view. No tools run and nothing is sent. Each costs about what reading one turn costs.', '#e2b46c'))
+        g.addEventListener('pointerleave', hideTip)
+        return g
+      }).el
+      r.setAttribute('class', 'deepbtn racebtn' + (racing ? ' busy' : ''))
+      r.querySelector('text').textContent = racing ? '◐  Previewing…' : picked ? `◐  Preview the ${picked} picked  ▶` : '◐  Preview: tick roads first'
+      r.setAttribute('transform', `translate(${now.x + FANGAP + 244},${low + 52})`)
+      let row = low + 88
+      if (S.isGit && picked && !racing) {
+        const real = keyed(L.futs, 'racereal', () => {
+          const g = svg('g', { class: 'deepbtn racebtn' })
+          g.append(svg('rect', { x: 0, y: -14, width: 226, height: 28, rx: 14 }), svg('text', { x: 15, y: 4 }, ''))
+          g.addEventListener('click', ev => {
+            ev.stopPropagation()
+            if (S.busy) return toast('Claude is mid-turn: try once it finishes.')
+            act({ type: 'race', id: G.head.id, picks: [...racePick], real: true })
+            toast('Starting an agent a road, each in a git worktree of its own…')
+            racePick = null; draw()
+          })
+          g.addEventListener('pointermove', ev => tip(ev, 'Try for real', 'An agent does each road’s work, in a copy of the repository of its own', 'Real work, not drafts: each agent runs tools and edits files in its own git worktree, so nothing collides and your working copy is untouched. Costs what the work costs. Their reports land here as they finish.', '#e2b46c'))
+          g.addEventListener('pointerleave', hideTip)
+          return g
+        }).el
+        real.querySelector('text').textContent = `▶  Try the ${picked} picked for real`
+        real.setAttribute('transform', `translate(${now.x + FANGAP + 244},${row})`)
+        row += 36
+      }
+      if (G.head.roads.some(road => road.preview)) {
+        const v = keyed(L.futs, 'racesee', () => {
+          const g = svg('g', { class: 'deepbtn racebtn' })
+          g.append(svg('rect', { x: 0, y: -14, width: 226, height: 28, rx: 14 }), svg('text', { x: 15, y: 4 }, '⇄  Compare the previews'))
+          g.addEventListener('click', ev => { ev.stopPropagation(); openRace() })
+          return g
+        }).el
+        v.setAttribute('transform', `translate(${now.x + FANGAP + 244},${row})`)
+      }
+    }
+  }
+  sweep()
+  world.classList.toggle('searching', query !== '')
+}
+
+function fillNode(g, n, on, isNow, live) {
+  g.replaceChildren()
+  g.setAttribute('class', 'node' + (on ? ' on' : '') + (isNow ? ' now' : '') + (isHit(n) ? ' hit' : '') + (sel === 'n:' + n.id ? ' sel' : '') + (comparePick === n.id ? ' comparing' : ''))
+  const r = 5.5 + Math.min(8, Math.sqrt(n.tools) * 1.5)
+  // A road not taken, and under it whatever was explored down it: the roads
+  // looked at beyond, and where a raced one landed.
+  const drawRoad = (road, x0, y0, ex, ey, depth) => {
+    const kind = kindOf(road.kind)
+    const d = `M${x0},${y0} C${x0 + (ex - x0) * 0.4},${y0} ${x0 + (ex - x0) * 0.42},${ey} ${ex},${ey}`
+    const sg = svg('g', { class: 'stubg' + (road.preview ? ' raced' : '') })
+    sg.style.setProperty('--k', kind.c)
+    sg.append(svg('path', { class: 'stub', d }), svg('path', { class: 'stubhit', d }), svg('circle', { class: 'stubtip', cx: ex, cy: ey, r: depth ? 2.4 : 3 }))
+    sg.addEventListener('click', ev => { ev.stopPropagation(); armRoad(n, road) })
+    sg.addEventListener('pointermove', ev => tip(ev, kind.n + ' · not taken' + (road.preview ? ' · previewed' : ''), road.lead || road.text, road.preview && road.preview.lands ? '→ ' + road.preview.lands : road.lead ? road.text : 'Click to reopen this road', kind.c))
+    sg.addEventListener('pointerleave', hideTip)
+    g.append(sg)
+    if (road.kids && depth < 3) road.kids.slice(0, 3).forEach((kid, j, all) => drawRoad(kid, ex, ey, ex + 44, ey + (j - (all.length - 1) / 2) * 15, depth + 1))
+  }
+  // The live head's roads are the open fan instead.
+  if (!(isNow && live)) n.roads.slice(0, 6).forEach((road, j) => {
+    const side = j % 2 === 0 ? 1 : -1, rank = Math.floor(j / 2)
+    drawRoad(road, 0, 0, 76 + rank * 15 + (hash(n.id + j) % 16), side * (36 + rank * 18), 0)
+  })
+  g.append(svg('circle', { class: 'hitbox', r: r + 9 }))
+  if (sel === 'n:' + n.id || comparePick === n.id) g.append(svg('circle', { class: 'pick', r: r + 8 }))
+  if (n.via) {
+    const ring = svg('circle', { class: 'ring', r: r + 4 })
+    ring.style.setProperty('--k', kindOf(n.via).c)
+    g.append(ring)
+  }
+  g.append(n.asks.length
+    ? svg('path', { class: 'dot', d: `M0,${-r - 2} L${r + 2},0 L0,${r + 2} L${-r - 2},0 Z` })
+    : svg('circle', { class: 'dot', r }))
+  const note = S.pins && n.id in S.pins ? S.pins[n.id] : null
+  if (note !== null) g.append(svg('text', { class: 'pinmark', x: r + 3, y: -(r + 1) }, '★'))
+  g.append(svg('text', { class: 'lab', x: 10, y: -(r + 9) }, cut(n.label, 24)))
+  g.onclick = ev => {
+    ev.stopPropagation()
+    if (comparePick && comparePick !== n.id) { const other = G.by.get(comparePick); comparePick = ''; if (other) return openCompare([other, n]) }
+    select('n:' + n.id); openCard(n)
+  }
+  g.onpointermove = ev => { if (!ev.target.closest('.stubg')) tip(ev, `Turn ${n.i + 1}` + (note !== null ? ' · ★ pinned' : ''), cut(n.text, 200), note ? '★ ' + note : n.gist ? '↳ ' + cut(n.gist, 140) : '') }
+  g.onpointerleave = hideTip
+}
+
+/** A chapter: a stretch of plain turns folded into one. A click unfolds it. */
+function fillCap(g, cap, on) {
+  g.replaceChildren()
+  g.setAttribute('class', 'node cap' + (on ? ' on' : ''))
+  const words = `⋯ ${cap.members.length} turns`
+  g.append(
+    svg('rect', { class: 'capbox', x: -46, y: -13, width: 92, height: 26, rx: 13 }),
+    svg('text', { class: 'capn', x: 0, y: 4, 'text-anchor': 'middle' }, words),
+    svg('text', { class: 'lab', x: 44, y: -21 }, cut(chapterTitles.get(cap.key) || cap.label, 26)),
+  )
+  g.onclick = ev => { ev.stopPropagation(); hideTip(); unfolded.add(cap.id); follow = false; relayout() }
+  g.onpointermove = ev => tip(ev, (chapterTitles.get(cap.key) ? chapterTitles.get(cap.key) + ' · ' : '') + `${cap.members.length} turns folded · ${cap.tools} tool calls`, cap.members.slice(0, 7).map(m => m.label).join('  ·  ') + (cap.members.length > 7 ? '  ·  …' : ''), 'Click to unfold this stretch')
+  g.onpointerleave = hideTip
+}
+
+function togglePick(at) {
+  if (!racePick) racePick = new Set()
+  if (racePick.has(at)) racePick.delete(at)
+  else if (racePick.size < 3) racePick.add(at)
+  else toast('Three at most: untick one first.')
+  if (racePick.size === 0) racePick = null
+  draw()
+}
+const isPicked = f => !!racePick && f.depth === 0 && racePick.has(f.path[0])
+const isRacing = f => f.depth === 0 && ((typeof S.charting === 'string' && S.charting.startsWith('race:') && S.charting.split(':')[2].split(',').includes(String(f.path[0]))) || !!(f.road.preview && f.road.preview.isRunning))
+
+function fillChip(g, f) {
+  const kind = kindOf(f.road.kind)
+  g.replaceChildren()
+  g.setAttribute('class', 'chip' + (sel === f.key ? ' sel' : '') + (S.charting === f.key ? ' looking' : '') + (f.road.isDeep ? ' deep' : '') + (isPicked(f) ? ' picked' : '') + (isRacing(f) ? ' racing' : ''))
+  g.style.setProperty('--k', kind.c)
+  const body = svg('g')
+  body.append(
+    svg('rect', { class: 'pill', x: 0, y: -15, width: f.w, height: 30, rx: 15 }),
+    svg('text', { class: 'glyph', x: 16, y: 4.5 }, kind.g),
+    svg('text', { class: 'name', x: 30, y: 4.5 }, f.label),
+  )
+  if (f.road.isDeep) body.append(svg('text', { class: 'mark', x: f.w - 13, y: -4 }, '◆'))
+  body.addEventListener('click', ev => {
+    ev.stopPropagation()
+    select(f.key); armFuture(f)
+  })
+  body.addEventListener('pointermove', ev => tip(ev, kind.n + (f.road.isDeep ? ' · charted with full context' : ''), f.road.text, f.road.why, kind.c))
+  body.addEventListener('pointerleave', hideTip)
+  g.append(body)
+  if (S.isCurrent) {
+    const no = svg('g', { class: 'nope', transform: `translate(${f.w - 3},-17)` })
+    no.append(svg('circle', { r: 7 }), svg('text', { x: 0, y: 3.3 }, '×'))
+    no.addEventListener('click', ev => { ev.stopPropagation(); act({ type: 'dismiss', id: G.head.id, path: f.path }); toast('Turned down: nothing like it will be offered again.') })
+    no.addEventListener('pointermove', ev => tip(ev, 'Not this', 'Turn this road down', 'It leaves the map, and the next charts steer away from roads like it.', '#ff7a6b'))
+    no.addEventListener('pointerleave', hideTip)
+    g.append(no)
+  }
+  if (f.depth === 0 && S.isCurrent) {
+    // A tick on each road: pick up to three, then preview them.
+    const flag = svg('g', { class: 'flag', transform: `translate(-15,-17)` })
+    flag.append(svg('circle', { r: 8.5 }), svg('text', { x: 0, y: 3.5 }, isPicked(f) ? '✓' : '+'))
+    flag.addEventListener('click', ev => { ev.stopPropagation(); togglePick(f.path[0]) })
+    flag.addEventListener('pointermove', ev => tip(ev, 'Preview', isPicked(f) ? 'Picked to preview' : 'Pick this road to preview', 'Tick up to three, then press “Preview the picked”. A preview sends nothing: Claude drafts where each road would lead, side by side.', '#e2b46c'))
+    flag.addEventListener('pointerleave', hideTip)
+    g.append(flag)
+  }
+  const hasKids = !!(f.road.kids && f.road.kids.length)
+  if (f.road.preview && hasKids) {
+    // Its own roads take the room beside it: a flag on the chip opens the race.
+    const flag = svg('text', { class: 'lands landsg', x: f.w - 27, y: -5 }, '→')
+    flag.addEventListener('click', ev => { ev.stopPropagation(); openRace() })
+    g.append(flag)
+  } else if (f.road.preview) {
+    const lg = svg('g', { class: 'landsg' })
+    lg.append(
+      svg('path', { class: 'twigline', d: `M${f.w},0 L${f.w + 24},0` }),
+      svg('text', { class: 'lands', x: f.w + 30, y: 4 }, '→ ' + cut(f.road.preview.lands || (f.road.preview.isRunning ? 'An agent is trying this…' : 'Previewed: see where it leads'), 46)),
+    )
+    lg.addEventListener('click', ev => { ev.stopPropagation(); openRace() })
+    lg.addEventListener('pointermove', ev => tip(ev, f.road.preview.isReal ? 'Tried for real' : 'Previewed', f.road.preview.lands || 'See where it leads', 'Click to compare the previews side by side', kind.c))
+    lg.addEventListener('pointerleave', hideTip)
+    g.append(lg)
+  } else if (!(f.road.kids && f.road.kids.length)) {
+    const then = (f.road.then || []).slice(0, 2)
+    const tg = svg('g', { class: 'twigg' })
+    then.forEach((t, i) => {
+      const dy = then.length === 1 ? 0 : i === 0 ? -11 : 11
+      tg.append(
+        svg('path', { class: 'twigline', d: `M${f.w},0 C${f.w + 16},0 ${f.w + 12},${dy} ${f.w + 28},${dy}` }),
+        svg('text', { class: 'twig', x: f.w + 33, y: dy + 3.5 }, cut(t, 34)),
+      )
+    })
+    if (!then.length) tg.append(svg('text', { class: 'twig', x: f.w + 10, y: 3.5 }, 'look further ›'))
+    tg.addEventListener('click', ev => { ev.stopPropagation(); act({ type: 'look', id: G.head.id, path: f.path }); toast('Looking further down that road…') })
+    tg.addEventListener('pointermove', ev => tip(ev, 'And then…', then.join('  ·  ') || 'Nothing charted yet', 'Click to look further down this road', kind.c))
+    tg.addEventListener('pointerleave', hideTip)
+    g.append(tg)
+  }
+}
+
+/* ───────────────────────── tween and camera ─────────────────────── */
+
+let tween = 0
+function moveTo(targetPos) {
+  cancelAnimationFrame(tween)
+  const from = P
+  const start = new Map()
+  for (const [key, to] of targetPos) {
+    let s = from.get(key)
+    if (!s) {
+      if (key.startsWith('n:')) {
+        // A chapter grows from its first turn, an unfolded turn from its chapter, a new turn from the one before.
+        const it = G.items.get(key.slice(2))
+        const was = lastRep && lastRep.get(key.slice(2))
+        s = (it && it.isCap && from.get('n:' + it.members[0].id)) || (was && from.get('n:' + was.id)) || (it && it.vp ? from.get('n:' + it.vp.id) : null)
+      }
+      else s = from.get('now')
+    }
+    start.set(key, s || to)
+  }
+  if (from.size === 0) { P = targetPos; draw(); return }
+  const t0 = performance.now()
+  const step = now => {
+    const t = Math.min(1, (now - t0) / 520), e = ease(t)
+    const curr = new Map()
+    for (const [key, to] of targetPos) { const s = start.get(key); curr.set(key, { x: s.x + (to.x - s.x) * e, y: s.y + (to.y - s.y) * e }) }
+    P = curr
+    draw()
+    if (follow && NOW && replay === null) snapNow()
+    if (t < 1) tween = requestAnimationFrame(step)
+    else { P = targetPos; draw(); drawMini() }
+  }
+  tween = requestAnimationFrame(step)
+}
+
+function applyCam() {
+  world.setAttribute('transform', `translate(${cam.x},${cam.y}) scale(${cam.k})`)
+  stage.classList.toggle('far', cam.k < 0.48)
+  const axis = $('#axis')
+  if (NOW) { axis.style.display = 'flex'; axis.style.left = NOW.x * cam.k + cam.x + 'px' } else axis.style.display = 'none'
+  drawMiniView()
+}
+let camTween = 0
+function camTo(to, ms = 480) {
+  cancelAnimationFrame(camTween)
+  const from = { ...cam }, t0 = performance.now()
+  const step = now => {
+    const t = Math.min(1, (now - t0) / ms), e = ease(t)
+    cam = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, k: from.k + (to.k - from.k) * e }
+    applyCam()
+    if (t < 1) camTween = requestAnimationFrame(step)
+  }
+  camTween = requestAnimationFrame(step)
+}
+const nowFrame = () => ({ fx: document.body.classList.contains('carded') ? Math.max(0.16, ((W - card.offsetWidth - 30) * 0.46) / W) : 0.5, fy: 0.45 })
+function snapNow() { const { fx, fy } = nowFrame(); cam.x = W * fx - NOW.x * cam.k; cam.y = H * fy - NOW.y * cam.k; applyCam() }
+function centerOn(at, fx = 0.5, fy = 0.45, k = cam.k) { camTo({ k, x: W * fx - at.x * k, y: H * fy - at.y * k }) }
+function goNow() { follow = true; if (replay !== null) setReplay(null); if (NOW) { const { fx, fy } = nowFrame(); centerOn(NOW, fx, fy, Math.max(cam.k, 0.8)) } }
+function fit() {
+  if (!G || !G.order.length) return
+  follow = false
+  // The room the open card leaves: the map fits beside it, not under it.
+  const b = G.bounds, pad = 40
+  const free = W - (document.body.classList.contains('carded') ? card.offsetWidth + 24 : 0)
+  const k = Math.min(1.2, (free - pad * 2) / (b.x1 - b.x0), (H - 150) / (b.y1 - b.y0))
+  camTo({ k, x: free / 2 - ((b.x0 + b.x1) / 2) * k, y: (H - 90) / 2 - ((b.y0 + b.y1) / 2) * k })
+}
+function zoomAt(sx, sy, factor) {
+  const k = Math.min(2.4, Math.max(0.12, cam.k * factor))
+  cam.x = sx - ((sx - cam.x) / cam.k) * k; cam.y = sy - ((sy - cam.y) / cam.k) * k; cam.k = k
+  applyCam()
+}
+
+/* ───────────────────────────── minimap ──────────────────────────── */
+
+const mini = $('#mini')
+function drawMini() {
+  mini.replaceChildren()
+  if (!G || !G.order.length) return
+  const b = G.bounds
+  mini.setAttribute('viewBox', `${b.x0} ${b.y0} ${b.x1 - b.x0} ${b.y1 - b.y0}`)
+  for (const n of G.view) {
+    const at = G.pos.get('n:' + n.id), a = n.vp && G.pos.get('n:' + n.vp.id)
+    if (a && at) mini.append(svg('path', { class: (n.isCap ? n.isOn : G.onPath.has(n.id)) ? 'm-on' : 'm-off', d: curve(a, at) }))
+  }
+  const now = G.pos.get('now')
+  if (now) mini.append(svg('line', { class: 'm-now', x1: now.x, x2: now.x, y1: b.y0, y2: b.y1 }))
+  mini.append(svg('rect', { class: 'm-view', id: 'miniView', rx: 6 }))
+  drawMiniView()
+}
+function drawMiniView() {
+  const view = document.getElementById('miniView')
+  if (!view) return
+  view.setAttribute('x', -cam.x / cam.k); view.setAttribute('y', -cam.y / cam.k)
+  view.setAttribute('width', W / cam.k); view.setAttribute('height', H / cam.k)
+}
+mini.addEventListener('click', ev => {
+  if (!G) return
+  const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(mini.getScreenCTM().inverse())
+  follow = false
+  centerOn(pt, 0.5, 0.5)
+})
+
+/* ─────────────────────── header, legend, timeline ───────────────── */
+
+function chrome() {
+  $('#title').textContent = S.title && S.title.toLowerCase() !== 'braidway' ? S.title : ''
+  const here = $('#here')
+  here.replaceChildren()
+  if (S.here) here.append(html('b', '', 'You are here: '), S.here); else if (!S.isCurrent) here.textContent = 'An earlier session'
+  $('#titles').style.display = $('#title').textContent || here.textContent ? '' : 'none'
+  const turns = G.order.length
+  const forks = G.order.filter(n => n.kids.length > 1).length
+  const closed = G.order.reduce((s, n) => s + (n === G.head ? 0 : n.roads.length), 0)
+  const tools = G.order.reduce((s, n) => s + n.tools, 0)
+  const stats = $('#stats')
+  stats.replaceChildren()
+  for (const [n, label] of [[turns, turns === 1 ? 'turn' : 'turns'], [forks, forks === 1 ? 'fork' : 'forks'], [closed, 'roads not taken'], [tools, 'tool calls']]) {
+    const s = html('span'); s.append(html('b', '', String(n)), ' ' + label); stats.append(s)
+  }
+  if (S.spent) {
+    const [smallN = 0, smallIn = 0, smallOut = 0] = S.spent.small || []
+    const [mainN = 0, mainIn = 0, mainOut = 0] = S.spent.main || []
+    const k = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? Math.round(n / 1000) + 'k' : String(n))
+    const cost = html('span', 'cost')
+    cost.append('map: ', html('b', '', String(smallN + mainN)), ` calls · ${k(smallIn + mainIn + smallOut + mainOut)} tok`)
+    cost.title = `What the map itself has cost this run, on your session.\nHaiku (suggestions, titles): ${smallN} calls, ${k(smallIn)} tokens read, ${k(smallOut)} written.\nYour main model (full context, races): ${mainN} calls, ${k(mainIn)} read, ${k(mainOut)} written.`
+    stats.append(cost)
+  }
+  const goal = $('#bGoal')
+  goal.textContent = S.goal ? '◎ ' + S.goal : '◎ Set a goal'
+  goal.classList.toggle('set', !!S.goal)
+  goal.style.display = S.isCurrent ? '' : 'none'
+  const pinned = Object.keys(S.pins || {}).filter(id => G.by.has(id))
+  $('#bPins').textContent = '★ ' + pinned.length
+  $('#bPins').classList.toggle('some', pinned.length > 0)
+  document.body.classList.toggle('readonly', !S.isCurrent)
+  document.body.classList.toggle('busy', !!S.busy)
+  const wait = $('#wait')
+  wait.replaceChildren()
+  wait.classList.toggle('on', !!S.waiting)
+  if (S.waiting) {
+    const isAsk = S.waiting.for === 'permission prompt'
+    const what = html('b', '', isAsk ? 'Claude needs your permission, in Claude Code' : `Claude is waiting for you in Claude Code (${S.waiting.for})`)
+    wait.append(what)
+    if (isAsk && S.waiting.tool) { const line = html('div'); line.append(toolName(S.waiting.tool) + (S.waiting.about ? ': ' : '')); if (S.waiting.about) line.append(html('code', '', S.waiting.about)); wait.append(line) }
+    wait.append(html('span', '', isAsk ? 'Approve or deny it there. The map shows the ask but cannot answer it: only you can, where the action runs.' : 'Answer it there, and the map carries on.'))
+  }
+  document.title = (S.waiting ? '● Waiting on you · ' : S.busy ? '… ' : '') + (S.title || 'Braidway')
+  $('#veil').classList.toggle('on', turns === 0)
+  if (turns === 0) { $('#veilTitle').textContent = 'Nothing on the map yet'; $('#veilText').textContent = 'Say something to Claude Code and watch the first road appear.' }
+
+  const legend = $('#legend')
+  legend.replaceChildren(html('div', 't', 'Roads you took'))
+  const took = {}
+  let own = 0
+  for (const n of G.order) { if (n.via) took[n.via] = (took[n.via] || 0) + 1; else if (n.parent && n.parent.roads.length) own++ }
+  for (const k of ['deeper', 'challenge', 'sideways', 'zoom-out', 'wildcard']) {
+    const row = html('div', 'k'); row.style.setProperty('--k', KINDS[k].c)
+    row.append(html('i', '', KINDS[k].g), KINDS[k].n, html('b', '', String(took[k] || 0)))
+    legend.append(row)
+  }
+  const row = html('div', 'k'); row.style.setProperty('--k', '#6fd3dc')
+  row.append(html('i', '', '●'), 'Your own', html('b', '', String(own)))
+  legend.append(row)
+
+  const scrub = $('#scrub')
+  scrub.max = String(Math.max(0, turns - 1))
+  if (replay === null) scrub.value = scrub.max
+  timeLabel()
+}
+function timeLabel() {
+  const total = G ? G.order.length : 0
+  $('#time').classList.toggle('replaying', replay !== null)
+  $('#axis').classList.toggle('replaying', replay !== null)
+  $('#axis b').textContent = replay === null ? 'now' : `turn ${replay + 1}`
+  $('#tLabel').textContent = replay === null ? (total ? `live · ${total} turn${total === 1 ? '' : 's'}` : '') : `replaying · turn ${replay + 1} of ${total}`
+}
+let player = 0
+function setReplay(k) {
+  const wasLive = replay === null
+  replay = k === null || !G || k >= G.order.length - 1 ? null : Math.max(0, k)
+  // A replay shows every turn: nothing stays folded while it runs.
+  if (wasLive !== (replay === null) && S) { lastRep = G.rep; G = layout(S); P = G.pos }
+  $('#scrub').value = String(replay === null ? (G ? G.order.length - 1 : 0) : replay)
+  draw(); timeLabel()
+  if (NOW) { const { fx, fy } = nowFrame(); centerOn(NOW, fx, fy) }
+}
+function play() {
+  if (player) { clearInterval(player); player = 0; $('#bPlay').textContent = '▶ Replay'; setReplay(null); return }
+  if (!G || G.order.length < 2) return
+  closeCard()
+  $('#bPlay').textContent = '■ Stop'
+  setReplay(0)
+  player = setInterval(() => {
+    const next = (replay === null ? G.order.length : replay) + 1
+    if (next >= G.order.length - 1) { clearInterval(player); player = 0; $('#bPlay').textContent = '▶ Replay'; setReplay(null); follow = true }
+    else setReplay(next)
+  }, 560)
+}
+$('#bPlay').onclick = play
+$('#scrub').oninput = ev => { follow = false; setReplay(Number(ev.target.value)) }
+
+/* ───────────────────────── replies, as text ─────────────────────── */
+
+function inline(el, text) {
+  const re = /(\*\*[^*]+\*\*|`[^`]+`)/g
+  let last = 0, m
+  while ((m = re.exec(text))) {
+    if (m.index > last) el.append(text.slice(last, m.index))
+    const t = m[0]
+    el.append(t[0] === '`' ? html('code', '', t.slice(1, -1)) : html('strong', '', t.slice(2, -2)))
+    last = m.index + t.length
+  }
+  if (last < text.length) el.append(text.slice(last))
+}
+function md(text) {
+  const out = document.createDocumentFragment()
+  const lines = text.split('\n')
+  let i = 0, list = null, para = []
+  const flush = () => { if (para.length) { const p = html('p'); inline(p, para.join(' ')); out.append(p); para = [] } }
+  const fence = /^\s*(```|~~~)/, row = /^\s*\|.*\|\s*$/
+  while (i < lines.length) {
+    const line = lines[i]
+    if (fence.test(line)) {
+      flush(); list = null
+      const buf = []
+      i++
+      while (i < lines.length && !fence.test(lines[i])) buf.push(lines[i++])
+      i++
+      out.append(html('pre', '', buf.join('\n')))
+      continue
+    }
+    const h = /^(#{1,4})\s+(.*)$/.exec(line)
+    if (h) { flush(); list = null; const e = html('h4'); inline(e, h[2]); out.append(e); i++; continue }
+    const li = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line)
+    if (li) { flush(); if (!list) { list = html('ul'); out.append(list) } const e = html('li'); inline(e, li[1]); list.append(e); i++; continue }
+    if (row.test(line)) { flush(); list = null; const buf = []; while (i < lines.length && row.test(lines[i])) buf.push(lines[i++]); out.append(html('pre', '', buf.join('\n'))); continue }
+    if (line.trim() === '') { flush(); list = null; i++; continue }
+    if (list && /^\s{2,}\S/.test(line)) { list.lastChild.append(' '); inline(list.lastChild, line.trim()); i++; continue }
+    list = null; para.push(line.trim()); i++
+  }
+  flush()
+  return out
+}
+function renderReply(el, n) {
+  if (!el) return
+  el.replaceChildren()
+  const parts = replies.get(n.id)
+  const arriving = S.busy && G.head && n.id === G.head.id ? liveText : ''
+  if ((!parts || !parts.length) && !arriving) {
+    el.className = 'reply dim'
+    el.textContent = (S.busy && n === G.head ? '' : n.gist) || (S.busy && n === G.head ? 'Claude is working…' : 'No reply yet.')
+    return
+  }
+  el.className = 'reply'
+  if (arriving) {
+    // The step now streaming has not landed in the transcript: its words follow what has.
+    for (const part of parts || []) drawPart(el, part)
+    const live = html('div', 'live'); live.append(md(arriving)); el.append(live)
+    return
+  }
+  for (const part of parts) drawPart(el, part)
+}
+function drawPart(el, part) {
+  {
+    if (part.text) el.append(md(part.text))
+    else if (part.tools) {
+      const tally = new Map()
+      for (const tool of part.tools) tally.set(toolName(tool), (tally.get(toolName(tool)) || 0) + 1)
+      const steps = html('div', 'steps')
+      for (const [tool, count] of tally) steps.append(html('span', '', count > 1 ? `${tool} ×${count}` : tool))
+      el.append(steps)
+    }
+  }
+}
+/** The lines two texts share, in order: the longest such run of them. */
+function sharedLines(a, b) {
+  const rows = a.length, cols = b.length
+  if (rows * cols > 160000) return null // too long to line up: shown as taken out and put in
+  const table = Array.from({ length: rows + 1 }, () => new Uint16Array(cols + 1))
+  for (let i = rows - 1; i >= 0; i--) for (let j = cols - 1; j >= 0; j--) table[i][j] = a[i] === b[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1])
+  return table
+}
+/** What a turn changed in files: each change as the lines taken out and put in. */
+function renderEdits(el, n) {
+  if (!el) return
+  el.replaceChildren()
+  const edits = editsBy.get(n.id) || []
+  if (!edits.length) return
+  el.append(html('h3', '', `What changed (${edits.length} edit${edits.length === 1 ? '' : 's'})`))
+  for (const edit of edits) {
+    const box = html('pre', 'diff')
+    const was = edit.old ? edit.old.split('\n') : [], now = edit.new ? edit.new.split('\n') : []
+    const table = sharedLines(was, now)
+    let i = 0, j = 0
+    if (!table) { was.forEach(row => box.append(html('span', 'del', '- ' + row + '\n'))); now.forEach(row => box.append(html('span', 'add', '+ ' + row + '\n'))) }
+    else while (i < was.length || j < now.length) {
+      if (i < was.length && j < now.length && was[i] === now[j]) { box.append(html('span', '', '  ' + was[i] + '\n')); i++; j++ }
+      // Where either would do, the line taken out comes first, as a diff is read.
+      else if (j < now.length && (i === was.length || table[i][j + 1] > table[i + 1][j])) box.append(html('span', 'add', '+ ' + now[j++] + '\n'))
+      else box.append(html('span', 'del', '- ' + was[i++] + '\n'))
+    }
+    el.append(html('div', 'file', (edit.old ? '✎ ' : '＋ ') + edit.file.split('/').slice(-2).join('/')), box)
+  }
+}
+
+/** Draws the open card's reply again, staying at its foot when the reader was there. */
+function refreshReply() {
+  const n = cardId && G ? G.by.get(cardId) : null
+  if (!n) return
+  const atFoot = card.scrollHeight - card.scrollTop - card.clientHeight < 60
+  const kept = card.scrollTop
+  renderReply(document.getElementById('reply'), n)
+  renderEdits(document.getElementById('edits'), n)
+  card.scrollTop = atFoot ? card.scrollHeight : kept
+}
+function askReply(id) { if (!DEMO && !SHARED && id) { lastRead = Date.now(); act({ type: 'read', id }) } }
+
+/* ───────────────────────── card and composer ────────────────────── */
+
+const card = $('#card')
+function closeCard() { card.classList.remove('open'); document.body.classList.remove('carded'); cardId = '' }
+function openCard(n) {
+  const kept = cardId === n.id ? card.scrollTop : 0
+  cardId = n.id
+  card.replaceChildren()
+  card.classList.toggle('wide', sessionStorage.getItem('braidway-wide') === 'on')
+  const x = html('button', 'x ghost', '×'); x.onclick = () => { closeCard(); select('') }
+  const wider = html('button', 'wider ghost', '⤢'); wider.title = 'Wider, for reading'
+  wider.onclick = () => { sessionStorage.setItem('braidway-wide', card.classList.toggle('wide') ? 'on' : 'off') }
+  card.append(wider)
+  const kicker = html('div', 'kicker')
+  kicker.append(`Turn ${n.i + 1}`)
+  if (n.at) kicker.append(' · ' + new Date(n.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))
+  if (n.took > 1500) kicker.append(' · took ' + (n.took > 90000 ? Math.round(n.took / 60000) + ' min' : Math.round(n.took / 1000) + ' s'))
+  if (n.via) { const b = html('span', 'badge', kindOf(n.via).g + ' ' + kindOf(n.via).n); b.style.setProperty('--k', kindOf(n.via).c); kicker.append(b) }
+  if (!G.onPath.has(n.id)) kicker.append(html('span', 'tag', 'left behind'))
+  const note = S.pins && n.id in S.pins ? S.pins[n.id] : null
+  if (S.isCurrent) {
+    const star = html('button', 'star ghost' + (note !== null ? ' on' : ''), note !== null ? '★ Pinned' : '☆ Pin')
+    star.onclick = () => {
+      S.pins = { ...(S.pins || {}) }
+      if (note !== null) delete S.pins[n.id]; else S.pins[n.id] = ''
+      act({ type: 'pin', id: n.id, on: note === null, note: '' })
+      chrome(); draw(); openCard(n)
+    }
+    kicker.append(star)
+  }
+  card.append(x, kicker, html('h2', '', n.label))
+  if (note !== null) {
+    const pad = html('textarea', 'note'); pad.value = note; pad.placeholder = 'A note to yourself about this turn…'; pad.readOnly = !S.isCurrent
+    pad.onchange = () => { S.pins = { ...S.pins, [n.id]: pad.value }; act({ type: 'pin', id: n.id, on: true, note: pad.value }); draw() }
+    card.append(pad)
+  }
+  card.append(html('div', 'prompt', n.text))
+  const said = html('div', 'reply'); said.id = 'reply'
+  const changed = html('div', 'edits'); changed.id = 'edits'
+  card.append(html('h3', '', 'Claude'), said, changed)
+  renderReply(said, n)
+  renderEdits(changed, n)
+  askReply(n.id)
+  if (n.used.length || n.files.length) {
+    const tags = html('div', 'tags')
+    for (const [name, count] of n.used) { const t = html('span', 'tag'); t.append(html('b', '', toolName(name)), count > 1 ? ' ×' + count : ''); tags.append(t) }
+    for (const file of n.files) tags.append(html('span', 'tag', '✎ ' + file))
+    card.append(tags)
+  }
+  for (const ask of n.asks) {
+    const picked = ask.options.filter(o => o.isChosen).map(o => o.label).join(', ') || 'no answer'
+    const g = html('div', 'gist'); g.style.borderColor = KINDS.asked.c
+    g.append(html('b', '', '◆ ' + ask.question + ' '), '→ ' + picked)
+    card.append(g)
+  }
+  if (n.roads.length && n !== G.head) {
+    card.append(html('h3', '', 'Roads not taken here'))
+    // Each road, and under it what was explored down it before moving on.
+    const row = (road, depth) => {
+      const b = html('button', 'road' + (depth === 1 ? ' sub' : depth > 1 ? ' sub2' : '')); b.style.setProperty('--k', kindOf(road.kind).c)
+      const words = html('div'); words.append(html('strong', '', road.lead || cut(road.text, 60)), html('span', '', road.lead ? road.text : kindOf(road.kind).n))
+      if (road.preview && road.preview.lands) words.append(html('em', '', '→ leads to: ' + road.preview.lands))
+      b.append(html('i', '', kindOf(road.kind).g), words)
+      b.onclick = () => armRoad(n, road)
+      card.append(b)
+      for (const kid of road.kids || []) row(kid, depth + 1)
+    }
+    for (const road of n.roads) row(road, 0)
+    if (n.roads.some(road => road.preview)) {
+      const see = html('button', '', 'See where the previewed roads led'); see.onclick = () => openRace(n)
+      card.append(see)
+    }
+  }
+  if (S.isCurrent) {
+    const acts = html('div', 'acts')
+    const again = html('button', 'primary', 'Ask this differently'); again.title = 'Rewinds the conversation to just before this turn'
+    again.onclick = () => arm({ mode: 'branch', id: n.id, text: n.text, badge: `⟲ rewinds to before turn ${n.i + 1}`, why: 'Edit it, then send: a new branch starts here.', color: '#6fd3dc' })
+    acts.append(again)
+    if (G.onPath.has(n.id) && n !== G.head) {
+      const back = html('button', '', '⟲ Go back to here'); back.title = 'The conversation ends at this turn again; nothing is sent. What came after stays on the map as a branch.'
+      back.onclick = () => { act({ type: 'goto', id: n.id }); toast('Going back to turn ' + (n.i + 1) + '…'); follow = true }
+      acts.append(back)
+    }
+    if (G.onPath.has(n.id)) {
+      const more = html('button', '', '✦ What else was possible?'); more.title = 'Chart the roads that led on from this turn'
+      more.onclick = () => { act({ type: 'chart', id: n.id }); toast('Charting the roads from turn ' + (n.i + 1) + '…') }
+      acts.append(more)
+    }
+    const copy = html('button', 'ghost', 'Copy'); copy.onclick = () => navigator.clipboard.writeText(n.text).then(() => toast('Copied'))
+    acts.append(copy)
+    card.append(acts)
+  }
+  // Comparing reads, and changes nothing: it is there in a shared copy too.
+  const lens = html('div', 'acts'); lens.style.marginTop = '0'; lens.style.paddingTop = '0'
+  if (n.kids.length > 1) {
+    const forks = html('button', '', `⑂ Compare its ${Math.min(3, n.kids.length)} branches`)
+    forks.onclick = () => openCompare(n.kids.slice(-3).map(kid => { let tip = kid; while (tip.kids.length) tip = tip.kids.find(c => G.onPath.has(c.id)) || tip.kids[tip.kids.length - 1]; return tip }))
+    lens.append(forks)
+  }
+  const versus = html('button', 'ghost', comparePick === n.id ? 'Now click another turn…' : '⇄ Compare with…')
+  versus.onclick = () => { comparePick = comparePick === n.id ? '' : n.id; if (comparePick) toast('Click another turn to compare it with this one.'); draw(); openCard(n) }
+  lens.append(versus)
+  card.append(lens)
+  card.classList.add('open'); document.body.classList.add('carded')
+  card.scrollTop = kept
+}
+
+const draft = $('#draft'), composer = $('#composer')
+function sizeDraft() { draft.style.height = 'auto'; draft.style.height = Math.min(150, draft.scrollHeight) + 'px' }
+function arm(t) {
+  target = t
+  draft.value = t.text || ''
+  composer.classList.toggle('armed', t.mode !== 'now' || !!t.badge)
+  composer.style.setProperty('--k', t.color || '#6fd3dc')
+  $('#fromBadge').textContent = t.badge || ''
+  $('#fromBadge').style.setProperty('--k', t.color || '#6fd3dc')
+  $('#fromWhy').textContent = t.why || ''
+  $('#bSend').textContent = t.mode === 'now' ? 'Send' : 'Rewind & send'
+  $('#bFill').textContent = t.mode === 'now' ? 'To prompt box' : 'Rewind & edit in terminal'
+  sizeDraft()
+  if (t.text !== undefined) { draft.focus(); draft.setSelectionRange(draft.value.length, draft.value.length) }
+}
+function armFuture(f) {
+  const kind = kindOf(f.road.kind)
+  arm({ mode: 'now', text: f.road.text, badge: `${kind.g} ${kind.n}`, why: f.road.why || '', color: kind.c })
+}
+function armRoad(n, road) {
+  const kind = kindOf(road.kind)
+  if (n === G.head) return arm({ mode: 'now', text: road.text, badge: `${kind.g} ${kind.n}`, why: road.why || '', color: kind.c })
+  arm({ mode: 'take', id: n.id, text: road.text, badge: `⟲ reopens a road from turn ${n.i + 1}`, why: `${kind.n}: rewinds to just after that turn.`, color: kind.c })
+}
+function fire(isSend) {
+  let text = draft.value.trim()
+  if (!text && !files.length) { draft.focus(); return }
+  // A slash command the session has is run, not sent as words.
+  const slash = /^\/([\w:.-]+)(?:\s+([\s\S]*))?$/.exec(text)
+  if (slash && isSend && target.mode === 'now' && (!commands.length || commands.some(one => one.name === slash[1]))) {
+    act({ type: 'command', name: slash[1], args: slash[2] || '' })
+    toast('Running /' + slash[1] + '…')
+    draft.value = ''; sizeDraft(); showCommands(); return
+  }
+  if (files.some(file => !file.path)) return toast('Still attaching: one moment.')
+  if (files.length) text += `${text ? '\n\n' : ''}Attached file${files.length === 1 ? '' : 's'} to read: ${files.map(file => file.path).join(', ')}`
+  if (target.mode === 'now') act({ type: isSend ? 'send' : 'fill', text })
+  else act({ type: target.mode, id: target.id, text, send: isSend })
+  if (isSend) { ticks = 0; toast(target.mode === 'now' ? (S.busy ? 'Queued: it goes in when Claude finishes this turn' : 'Sent to Claude Code') : 'Rewinding, then sending…') }
+  files = []; drawFiles()
+  arm({ mode: 'now' }); draft.value = ''; sizeDraft(); draft.blur(); select('')
+  follow = true
+}
+
+/* ───────────── slash commands and attachments in the message box ─────────── */
+
+const cmdsEl = $('#cmds')
+function showCommands() {
+  const typed = /^\/([\w:.-]*)$/.exec(draft.value)
+  cmdsEl.replaceChildren()
+  if (!typed || !commands.length) return cmdsEl.classList.remove('open')
+  const found = commands.filter(one => one.name.startsWith(typed[1])).concat(commands.filter(one => !one.name.startsWith(typed[1]) && one.name.includes(typed[1]))).slice(0, 8)
+  found.forEach((one, at) => {
+    const b = html('button', at === 0 ? 'first' : '')
+    b.append(html('b', '', '/' + one.name), html('span', '', one.description))
+    b.onclick = () => { draft.value = '/' + one.name + ' '; showCommands(); draft.focus() }
+    cmdsEl.append(b)
+  })
+  cmdsEl.classList.toggle('open', found.length > 0)
+}
+function drawFiles() {
+  const el = $('#atts')
+  el.replaceChildren()
+  el.classList.toggle('some', files.length > 0)
+  for (const file of files) {
+    const chip = html('span', file.path ? '' : 'pending', '📎 ' + file.name)
+    const x = html('button', '', '×'); x.onclick = () => { files = files.filter(one => one !== file); drawFiles() }
+    chip.append(x); el.append(chip)
+  }
+}
+/** Hands a file to Claude Code to keep where Claude can read it. */
+function attachFile(file) {
+  if (SHARED || !S || !S.isCurrent) return
+  if (file.size > 5 * 1024 * 1024) return toast(`${file.name} is over 5 MB: too large to attach from here.`)
+  const reader = new FileReader()
+  reader.onload = () => {
+    files.push({ name: file.name, path: '' }); drawFiles()
+    act({ type: 'attach', name: file.name, base64: String(reader.result).split(',')[1] || '' })
+  }
+  reader.readAsDataURL(file)
+}
+$('#bAttach').onclick = () => $('#file').click()
+$('#file').onchange = ev => { for (const file of ev.target.files) attachFile(file); ev.target.value = '' }
+composer.addEventListener('dragover', ev => { ev.preventDefault(); composer.classList.add('dropping') })
+composer.addEventListener('dragleave', () => composer.classList.remove('dropping'))
+composer.addEventListener('drop', ev => { ev.preventDefault(); composer.classList.remove('dropping'); for (const file of ev.dataTransfer.files) attachFile(file) })
+draft.addEventListener('paste', ev => { const got = [...(ev.clipboardData ? ev.clipboardData.files : [])]; if (got.length) { ev.preventDefault(); got.forEach(attachFile) } })
+$('#bStop').onclick = () => { act({ type: 'stop' }); toast('Stopping…') }
+$('#bSend').onclick = () => fire(true)
+$('#bFill').onclick = () => fire(false)
+$('#bReset').onclick = () => { arm({ mode: 'now' }); select('') }
+draft.addEventListener('input', () => { sizeDraft(); showCommands() })
+draft.addEventListener('keydown', ev => {
+  if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); fire(true) }
+  if (ev.key === 'Tab' && cmdsEl.classList.contains('open')) { ev.preventDefault(); cmdsEl.querySelector('button').click() }
+  if (ev.key === 'Escape') { cmdsEl.classList.remove('open'); draft.blur() }
+})
+
+/* ─────────────────────── the race, side by side ─────────────────── */
+
+const raceEl = $('#race')
+let panel = null // what the panel shows, to draw it again when a reply it waits for arrives
+function closeRace() { raceEl.classList.remove('open'); panel = null }
+function openPanel(title, note, fill) {
+  raceEl.replaceChildren()
+  const top = html('div', 'top')
+  const x = html('button', 'ghost', '×'); x.onclick = closeRace
+  top.append(html('h2', '', title), html('p', '', note), x)
+  raceEl.append(top)
+  fill(raceEl)
+  raceEl.classList.add('open')
+}
+
+/** A diff as git prints one, its added and removed lines told apart. */
+function drawDiff(textOf) {
+  const box = html('pre', 'diff')
+  for (const row of textOf.split('\n')) {
+    const kind = row.startsWith('+') && !row.startsWith('+++') ? 'add' : row.startsWith('-') && !row.startsWith('---') ? 'del' : row.startsWith('@@') || row.startsWith('diff ') ? 'at' : ''
+    box.append(html('span', kind, row + '\n'))
+  }
+  return box
+}
+
+/** The roads previewed from a turn (the newest, unless one is named), a column each. */
+function openRace(from) {
+  if (!G || !G.head) return
+  const node = from || G.head
+  const raced = node.roads.map((road, index) => ({ road, index })).filter(one => one.road.preview)
+  if (!raced.length) return
+  panel = { kind: 'race', again: () => { const now = G.by.get(node.id); if (now && now.roads.some(road => road.preview)) openRace(now); else closeRace() } }
+  const real = raced.some(one => one.road.preview.isReal)
+  openPanel('Where each road leads', real
+    ? 'Roads marked “real” were worked by an agent in a copy of the repository of its own (a git worktree): the files it changed are there, not in your working copy. The others are drafts.'
+    : 'Drafts: Claude answered each with the whole conversation in view, without tools. Nothing was sent or changed.', el => {
+    const cols = html('div', 'cols')
+    for (const { road, index } of raced) {
+      const kind = kindOf(road.kind), seen = road.preview
+      const col = html('div', 'col'); col.style.setProperty('--k', kind.c)
+      const said = html('div', 'reply')
+      if (seen.isRunning) { said.className = 'reply dim'; said.textContent = 'An agent is working down this road in a worktree of its own. Its report lands here when it finishes.' }
+      else said.append(md(seen.text))
+      col.append(html('span', 'badge', kind.g + ' ' + kind.n + (seen.isReal ? ' · real' : ' · draft')), html('h3', '', road.lead || cut(road.text, 50)), html('div', 'ask', road.text))
+      if (seen.lands) col.append(html('div', 'where', '→ ' + seen.lands))
+      const changed = diffs.get(node.id + ':' + index)
+      if (changed !== undefined) said.append(html('h4', '', 'What it changed'), drawDiff(changed))
+      col.append(said)
+      if (S.isCurrent && !seen.isRunning) {
+        const row = html('div', 'acts')
+        if (seen.isReal && seen.worktree && changed === undefined) {
+          const show = html('button', '', 'Show what it changed')
+          show.onclick = () => { act({ type: 'diff', id: node.id, index }); show.textContent = 'Reading its changes…'; show.disabled = true }
+          row.append(show)
+        }
+        const go = html('button', 'primary', seen.isReal ? 'Bring this work in…' : node === G.head ? 'Take this road' : 'Rewind & take this road')
+        go.onclick = () => {
+          closeRace()
+          if (seen.isReal) return arm({ mode: 'now', text: `Bring in the work the agent did for “${road.lead || cut(road.text, 60)}”${seen.branch ? `, which is on the branch ${seen.branch}` : ''}${seen.worktree ? ` in ${seen.worktree}` : ''}. Its report:\n\n${seen.text.slice(0, 1800)}`, badge: '▶ tried for real', why: 'Edit, then send: Claude merges that work into yours.', color: kind.c })
+          if (node === G.head) act({ type: 'send', text: road.text })
+          else act({ type: 'take', id: node.id, text: road.text, send: true })
+          ticks = 0; follow = true; toast(node === G.head ? 'Sent to Claude Code' : 'Rewinding, then sending…')
+        }
+        row.append(go)
+        if (seen.isReal) {
+          // Twice, to throw work away: the second press does it.
+          const drop = html('button', 'ghost', 'Discard')
+          drop.onclick = () => {
+            if (drop.dataset.sure) { act({ type: 'discard', id: node.id, index }); diffs.delete(node.id + ':' + index); toast('Discarding that work…'); return }
+            drop.dataset.sure = '1'; drop.textContent = 'Really discard its worktree?'; drop.style.color = '#ff7a6b'
+          }
+          row.append(drop)
+        }
+        col.append(row)
+      }
+      cols.append(col)
+    }
+    el.append(cols)
+  })
+}
+
+/** Turns side by side: each column a branch, from where they parted to its tip. */
+function openCompare(tips) {
+  const lines = tips.map(tip => { const line = []; for (let a = tip; a; a = a.parent) line.push(a); return line })
+  const fork = lines[0].find(a => lines.every(line => line.includes(a))) || null
+  const chains = tips.map((tip, at) => { const chain = lines[at].slice(0, fork ? lines[at].indexOf(fork) : undefined).reverse(); return chain.length ? chain : [tip] })
+  for (const chain of chains) for (const n of chain) if (!replies.has(n.id)) askReply(n.id)
+  const ids = tips.map(tip => tip.id)
+  panel = { kind: 'compare', again: () => { const now = ids.map(id => G.by.get(id)).filter(Boolean); if (now.length === ids.length) openCompare(now) } }
+  openPanel(fork ? `Branches from turn ${fork.i + 1}: ${cut(fork.label, 50)}` : 'Turns side by side', 'Each column is one branch, from where they parted to its end.', el => {
+    const cols = html('div', 'cols')
+    chains.forEach((chain, at) => {
+      const tip = tips[at], on = G.onPath.has(tip.id)
+      const col = html('div', 'col'); col.style.setProperty('--k', on ? '#6fd3dc' : '#8490b3')
+      const body = html('div', 'body')
+      for (const n of chain) {
+        const turn = html('div', 'turn')
+        const said = html('div', 'reply')
+        renderReply(said, n)
+        turn.append(html('h4', '', `TURN ${n.i + 1}`), html('div', 'ask', cut(n.text, 500)), said)
+        body.append(turn)
+      }
+      const go = html('button', '', 'Open this turn')
+      go.onclick = () => { closeRace(); reveal(tip); select('n:' + tip.id); openCard(tip); follow = false; const where = G.pos.get('n:' + tip.id); if (where) centerOn(where, 0.4, 0.45) }
+      const row = html('div', 'acts'); row.append(go)
+      if (!on && S.isCurrent) {
+        // What that branch found, said to Claude where the conversation stands now.
+        const merge = html('button', 'primary', 'Bring this branch into where I am…')
+        merge.onclick = () => {
+          const told = chain.map(n => {
+            const said = (replies.get(n.id) || []).filter(part => part.text).map(part => part.text).join('\n') || n.gist
+            return `- I asked: ${cut(n.text.replace(/\s+/g, ' '), 300)}\n  You answered: ${cut(said.replace(/\s+/g, ' '), 500)}`
+          }).join('\n')
+          closeRace()
+          arm({ mode: 'now', text: `Earlier I went down another branch of this conversation and then rewound away from it. Bring what we found there into what we are doing now, and say what changes.\n\nOn that branch:\n${told}`, badge: '⑂ merging a branch', why: 'Edit, then send: Claude folds that branch into this one.', color: '#6fd3dc' })
+        }
+        row.append(merge)
+      }
+      col.append(html('span', 'badge', on ? '● on your path' : '○ left behind'), html('h3', '', cut(tip.label, 60)), html('div', 'where', `${chain.length} turn${chain.length === 1 ? '' : 's'} from the fork · ${chain.reduce((sum, n) => sum + n.tools, 0)} tool calls`), body, row)
+      cols.append(col)
+    })
+    el.append(cols)
+  })
+}
+
+/** Every session of the project, each under the one it was branched from. */
+function openSessions(data) {
+  panel = { kind: 'sessions' }
+  openPanel('Sessions of this project', 'A rewind branches a session into a new one: those are shown under the session they came from, and their turns are already on this map.', el => {
+    const list = html('div', 'list')
+    if (!data) { list.append(html('p', '', 'Reading this project’s sessions…')); el.append(list); return }
+    const by = new Map(data.list.map(one => [one.id, one]))
+    const kids = new Map()
+    for (const one of data.list) if (one.from && by.has(one.from)) kids.set(one.from, [...(kids.get(one.from) || []), one])
+    const ago = at => { const m = (Date.now() - at) / 60000; return m < 60 ? Math.max(1, Math.round(m)) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago' }
+    const row = (one, depth) => {
+      const b = html('button', 'srow' + (one.id === data.own ? ' own' : ''))
+      b.style.paddingLeft = 10 + depth * 26 + 'px'
+      if (depth) b.append(html('span', 'from', '↳'))
+      b.append(html('span', 't', one.title))
+      if (one.id === data.own) b.append(html('span', 'tag', 'this session'))
+      if (one.id === data.viewing && one.id !== data.own) b.append(html('span', 'tag v', 'on the map'))
+      const bar = html('span', 'bar'); bar.style.width = Math.min(200, 10 + Math.max(0, one.turns) * 7) + 'px'
+      b.append(bar, html('span', 'm', (one.turns < 0 ? 'large' : `${one.turns} turn${one.turns === 1 ? '' : 's'}`) + ' · ' + ago(one.at)))
+      b.title = one.first || one.title
+      b.onclick = () => { closeRace(); act(one.id === data.own ? { type: 'current' } : { type: 'open', id: one.id }) }
+      list.append(b)
+      for (const kid of kids.get(one.id) || []) row(kid, depth + 1)
+    }
+    for (const one of data.list) if (!(one.from && by.has(one.from))) row(one, 0)
+    el.append(list)
+  })
+}
+
+/* ───────────────────── goal, pins, a copy to share ──────────────── */
+
+const pop = $('#pop')
+function closePop() { pop.classList.remove('open') }
+function openPop(anchor, fill) {
+  pop.replaceChildren()
+  fill(pop)
+  const r = anchor.getBoundingClientRect()
+  pop.style.left = Math.max(10, Math.min(window.innerWidth - 400, r.left)) + 'px'
+  pop.classList.add('open')
+}
+$('#bGoal').onclick = () => {
+  if (pop.classList.contains('open')) return closePop()
+  openPop($('#bGoal'), el => {
+    const box = html('textarea'); box.id = 'goalText'; box.value = S.goal || ''; box.placeholder = 'e.g. Ship the export feature this week without breaking the old format'
+    const save = html('button', 'primary', 'Save'); const clear = html('button', 'ghost', 'Clear')
+    const done = words => { act({ type: 'goal', text: words }); S.goal = words; chrome(); closePop(); toast(words ? 'Goal set: charting the roads again with it in mind…' : 'Goal cleared.') }
+    save.onclick = () => done(box.value.trim().replace(/\s+/g, ' ').slice(0, 300))
+    clear.onclick = () => done('')
+    box.addEventListener('keydown', ev => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) save.onclick(); if (ev.key === 'Escape') closePop() })
+    const row = html('div', 'row'); row.append(clear, save)
+    el.append(html('h3', '', 'What are you after in this conversation?'), html('p', '', 'Every suggested road is weighed against it, and says how it serves it.'), box, row)
+    setTimeout(() => box.focus(), 0)
+  })
+}
+$('#bPins').onclick = () => {
+  if (pop.classList.contains('open')) return closePop()
+  const pinned = G.order.filter(n => S.pins && n.id in S.pins)
+  if (!pinned.length) return
+  openPop($('#bPins'), el => {
+    el.append(html('h3', '', 'Pinned turns'))
+    for (const n of pinned) {
+      const row = html('div', 'pinrow')
+      const words = html('button', 'wide ghost'); words.append(html('strong', '', `★ Turn ${n.i + 1}: ${cut(n.label, 34)}`)); if (S.pins[n.id]) words.append(html('span', '', S.pins[n.id]))
+      words.onclick = () => { closePop(); reveal(n); select('n:' + n.id); openCard(n); follow = false; const at = G.pos.get('n:' + n.id); if (at) centerOn(at, 0.4, 0.45, Math.max(cam.k, 0.8)) }
+      row.append(words)
+      if (S.isCurrent && G.onPath.has(n.id) && n !== G.head) {
+        const back = html('button', '', '⟲'); back.title = 'Go back to this turn: the conversation ends there again'
+        back.onclick = () => { closePop(); act({ type: 'goto', id: n.id }); toast('Going back to turn ' + (n.i + 1) + '…'); follow = true }
+        row.append(back)
+      }
+      el.append(row)
+    }
+  })
+}
+$('#bSum').onclick = () => {
+  if (S.busy) return toast('Claude is mid-turn: ask for the summary once it finishes.')
+  panel = { kind: 'summary' }
+  openPanel('Where this session stands', 'Written by Claude with the whole conversation in view, and the branches you left behind.', el => { const wait = html('div', 'reply dim ranout'); wait.textContent = 'Claude is writing it…'; el.append(wait) })
+  act({ type: 'summary' })
+}
+/** A short tone and, where allowed, a notification: for when the map is not in front of the person. */
+function alertPerson(title, body) {
+  if (!alerts) return
+  try {
+    if (tone) {
+      const osc = tone.createOscillator(), gain = tone.createGain()
+      osc.frequency.value = 660; osc.connect(gain); gain.connect(tone.destination)
+      gain.gain.setValueAtTime(0.0001, tone.currentTime); gain.gain.exponentialRampToValueAtTime(0.12, tone.currentTime + 0.02); gain.gain.exponentialRampToValueAtTime(0.0001, tone.currentTime + 0.45)
+      osc.start(); osc.stop(tone.currentTime + 0.5)
+    }
+    if (document.hidden && window.Notification && Notification.permission === 'granted') new Notification(title, { body, tag: 'braidway' })
+  } catch { /* an alert that cannot sound is no error */ }
+}
+function setAlerts(on) {
+  alerts = on
+  localStorage.setItem('braidway-alerts', on ? 'on' : 'off')
+  $('#bBell').textContent = on ? '🔔' : '🔕'
+  $('#bBell').classList.toggle('off', !on)
+  if (on) {
+    try { tone = tone || new (window.AudioContext || window.webkitAudioContext)() } catch { tone = null }
+    if (window.Notification && Notification.permission === 'default') Notification.requestPermission()
+  }
+}
+$('#bBell').onclick = () => { setAlerts(!alerts); if (alerts) { alertPerson('Braidway', 'Alerts are on.'); toast('Alerts on: a tone when Claude finishes or needs you, and a notification when this tab is in the background.') } else toast('Alerts off.') }
+$('#bBell').textContent = alerts ? '🔔' : '🔕'
+$('#bBell').classList.toggle('off', !alerts)
+// The page says when it is in front of the person: Claude's questions are asked here then.
+function saySeen() { if (!SHARED && !DEMO && KEY) act({ type: 'seen', visible: document.visibilityState === 'visible' }) }
+document.addEventListener('visibilitychange', saySeen)
+setInterval(saySeen, 5000)
+
+/** A question Claude asked, to answer here: each with its choices, or a box to write in. */
+function openAsk(id, questions) {
+  panel = { kind: 'ask', id }
+  const picked = questions.map(() => new Set())
+  const typed = questions.map(() => '')
+  openPanel('Claude is asking', 'Answer here, or answer in Claude Code: the question is the same.', el => {
+    const body = html('div', 'body askbody')
+    questions.forEach((one, at) => {
+      const box = html('div', 'turn')
+      box.append(html('h4', '', String(one.header || 'Question').toUpperCase()), html('div', 'q', String(one.question || '')))
+      if (one.description) box.append(html('div', 'ask', String(one.description)))
+      const row = html('div', 'opts')
+      for (const option of one.options || []) {
+        const b = html('button', 'opt'); b.append(html('strong', '', String(option.label))); if (option.description) b.append(html('span', '', String(option.description)))
+        b.onclick = () => {
+          if (!one.multiSelect) picked[at].clear()
+          if (picked[at].has(option.label) && one.multiSelect) picked[at].delete(option.label); else picked[at].add(option.label)
+          for (const other of row.children) other.classList.toggle('on', picked[at].has(other.firstChild.textContent))
+        }
+        row.append(b)
+      }
+      const other = html('textarea', 'note'); other.placeholder = one.placeholder || ((one.options || []).length ? 'Or say something else…' : 'Your answer…')
+      other.oninput = () => { typed[at] = other.value.trim() }
+      box.append(row, other)
+      body.append(box)
+    })
+    const acts = html('div', 'acts')
+    const send = html('button', 'primary', 'Answer')
+    send.onclick = () => {
+      const answers = {}
+      questions.forEach((one, at) => { const said = typed[at] || [...picked[at]].join(', '); if (said) answers[String(one.question)] = said })
+      if (Object.keys(answers).length < questions.length) return toast('Answer each question, or pass it to Claude Code.')
+      act({ type: 'answer', id, answers }); closeRace(); toast('Answered.')
+    }
+    const pass = html('button', 'ghost', 'Answer in Claude Code instead')
+    pass.onclick = () => { act({ type: 'answer', id, inTerminal: true }); closeRace(); toast('The question is in Claude Code.') }
+    acts.append(send, pass)
+    el.append(body, acts)
+  })
+}
+
+$('#bSess').onclick = () => { openSessions(null); act({ type: 'sessions' }) }
+
+let wantCopy = false
+let lastCopy = '' // the last copy made, for whoever checks it
+async function makeCopy(withReplies) {
+  const source = await (await fetch('/')).text()
+  const data = { savedAt: Date.now(), state: { ...S, isCurrent: false, busy: false, charting: '', note: '' }, replies: withReplies ? Object.fromEntries(replies) : {} }
+  const json = JSON.stringify(data).replace(/</g, '\\u003c')
+  lastCopy = source.replace('</head>', () => '<script type="application/json" id="static">' + json + '<\/script></head>')
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([lastCopy], { type: 'text/html' }))
+  link.download = 'braidway-' + (S.title || 'session').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '.html'
+  document.body.append(link); link.click(); link.remove()
+  setTimeout(() => URL.revokeObjectURL(link.href), 4000)
+  toast(`Saved a copy ${withReplies ? 'with' : 'without'} Claude’s replies to your downloads.`)
+}
+$('#bShare').onclick = () => {
+  if (pop.classList.contains('open')) return closePop()
+  openPop($('#bShare'), el => {
+    const bare = html('button', 'wide', 'Save a copy: the map and your prompts')
+    const full = html('button', 'wide', 'Save a copy with Claude’s replies too')
+    bare.onclick = () => { closePop(); makeCopy(false) }
+    full.onclick = () => { closePop(); if (DEMO) return makeCopy(true); wantCopy = true; act({ type: 'export' }); toast('Gathering the replies…') }
+    el.append(html('h3', '', 'Share this map'), html('p', '', 'One file that opens in any browser, read-only. It holds what this conversation said, so send it only to people who should read that.'), bare, full)
+  })
+}
+
+/* ─────────────────────── tips, toasts, selection ────────────────── */
+
+const tipEl = $('#tip')
+function tip(ev, kicker, title, more, color) {
+  tipEl.replaceChildren()
+  const k = html('div', 'k', kicker); k.style.setProperty('--k', color || '#8490b3')
+  tipEl.append(k, html('b', '', title))
+  if (more) tipEl.append(html('span', '', more))
+  tipEl.style.display = 'block'
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight
+  tipEl.style.left = Math.min(window.innerWidth - w - 10, ev.clientX + 16) + 'px'
+  tipEl.style.top = Math.min(window.innerHeight - h - 10, ev.clientY + 18) + 'px'
+}
+function hideTip() { tipEl.style.display = 'none' }
+let toastTimer = 0
+function toast(text) {
+  const t = $('#toast')
+  t.textContent = text; t.style.display = 'block'
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { t.style.display = 'none' }, 3600)
+}
+function select(key) { sel = key; draw() }
+
+/* ───────────────────────────── input ────────────────────────────── */
+
+let drag = null
+stage.addEventListener('pointerdown', ev => { drag = { x: ev.clientX, y: ev.clientY, cx: cam.x, cy: cam.y, moved: false }; stage.setPointerCapture(ev.pointerId) })
+stage.addEventListener('pointermove', ev => {
+  if (!drag) return
+  const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return
+  drag.moved = true; follow = false; cancelAnimationFrame(camTween)
+  stage.classList.add('dragging'); hideTip()
+  cam.x = drag.cx + dx; cam.y = drag.cy + dy; applyCam()
+})
+const endDrag = ev => {
+  if (!drag) return
+  const moved = drag.moved
+  drag = null; stage.classList.remove('dragging')
+  // The capture swallowed the click: hand it to what was pressed.
+  if (!moved) {
+    const hit = document.elementFromPoint(ev.clientX, ev.clientY)
+    if (hit && hit !== stage && stage.contains(hit)) hit.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: ev.clientX, clientY: ev.clientY }))
+    else { select(''); closeCard(); closePop() }
+  }
+}
+stage.addEventListener('pointerup', endDrag)
+stage.addEventListener('pointercancel', () => { drag = null; stage.classList.remove('dragging') })
+stage.addEventListener('wheel', ev => {
+  ev.preventDefault()
+  const rect = stage.getBoundingClientRect()
+  const pinch = ev.ctrlKey || ev.metaKey
+  const wheel = !pinch && ev.deltaMode === 0 && Math.abs(ev.deltaY) >= 50 && ev.deltaX === 0 && Number.isInteger(ev.deltaY)
+  follow = false; cancelAnimationFrame(camTween)
+  if (pinch || wheel) zoomAt(ev.clientX - rect.left, ev.clientY - rect.top, Math.exp(-ev.deltaY * (pinch ? 0.012 : 0.0016)))
+  else { cam.x -= ev.deltaX; cam.y -= ev.deltaY; applyCam() }
+}, { passive: false })
+
+const q = $('#q')
+let hitAt = -1
+q.addEventListener('input', () => { query = q.value.trim().toLowerCase(); hitAt = -1; relayout(); draw() })
+q.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') { q.value = ''; query = ''; relayout(); draw(); q.blur() }
+  if (ev.key === 'Enter' && G) {
+    const hits = G.order.filter(isHit)
+    if (!hits.length) return toast('Nothing on the map matches')
+    hitAt = (hitAt + (ev.shiftKey ? hits.length - 1 : 1)) % hits.length
+    follow = false
+    centerOn(G.pos.get('n:' + hits[hitAt].id), 0.5, 0.45, Math.max(cam.k, 0.9))
+    toast(`Match ${hitAt + 1} of ${hits.length}`)
+  }
+})
+function setReader(on) {
+  reader = on
+  sessionStorage.setItem('braidway-reader', on ? 'on' : 'off')
+  $('#bReader').textContent = on ? 'Reader: on' : 'Reader: off'
+  $('#bReader').classList.toggle('off', !on)
+}
+function setFold(on) {
+  folding = on
+  if (on) unfolded.clear()
+  sessionStorage.setItem('braidway-fold', on ? 'on' : 'off')
+  $('#bFold').textContent = on ? 'Fold: on' : 'Fold: off'
+  $('#bFold').classList.toggle('off', !on)
+  relayout()
+}
+$('#bFold').onclick = () => setFold(!folding)
+$('#bFold').textContent = folding ? 'Fold: on' : 'Fold: off'
+$('#bFold').classList.toggle('off', !folding)
+$('#bReader').onclick = () => setReader(!reader)
+setReader(reader)
+$('#bFit').onclick = fit
+$('#bIn').onclick = () => { follow = false; zoomAt(W / 2, H / 2, 1.3) }
+$('#bOut').onclick = () => { follow = false; zoomAt(W / 2, H / 2, 1 / 1.3) }
+$('#bNow').onclick = goNow
+$('#bCurrent').onclick = () => act({ type: 'current' })
+
+function walk(dir) {
+  if (!G || !G.head) return
+  const futs = G.futs
+  if (sel.startsWith('f:')) {
+    const f = G.futBy.get(sel); if (!f) return select('')
+    const sibs = futs.filter(o => o.parentKey === f.parentKey)
+    const at = sibs.indexOf(f)
+    let next = null
+    if (dir === 'up') next = sibs[at - 1]
+    if (dir === 'down') next = sibs[at + 1]
+    if (dir === 'right') next = futs.find(o => o.parentKey === f.key)
+    if (dir === 'left') next = G.futBy.get(f.parentKey) || { key: 'n:' + G.head.id }
+    if (next) { select(next.key); if (next.road) armFuture(next); else openCard(G.head) }
+    return
+  }
+  const n = sel.startsWith('n:') ? G.by.get(sel.slice(2)) : G.head
+  if (!n) return
+  let next = null
+  if (!sel) next = n
+  else if (dir === 'left') next = n.parent
+  else if (dir === 'right') {
+    next = n.kids.find(k => G.onPath.has(k.id)) || n.kids[n.kids.length - 1]
+    if (!next && n === G.head && futs.length && replay === null) { const f = futs.filter(o => o.depth === 0)[Math.floor((futs.filter(o => o.depth === 0).length - 1) / 2)]; closeCard(); select(f.key); armFuture(f); return }
+  } else if (n.parent) { const sibs = n.parent.kids; next = sibs[sibs.indexOf(n) + (dir === 'up' ? -1 : 1)] }
+  if (next) { reveal(next); select('n:' + next.id); openCard(next); follow = false; const at = G.pos.get('n:' + next.id); if (at) centerOn(at, 0.4, 0.45) }
+}
+window.addEventListener('keydown', ev => {
+  const typing = ev.target === draft || ev.target === q || ev.target.tagName === 'TEXTAREA' || ev.target.tagName === 'INPUT'
+  if (ev.key === 'Escape' && raceEl.classList.contains('open')) { ev.preventDefault(); if (panel && panel.kind === 'ask') { act({ type: 'answer', id: panel.id, inTerminal: true }); toast('The question is in Claude Code.') } return closeRace() }
+  if (ev.key === 'Escape' && !typing) { if (pop.classList.contains('open')) return closePop(); if (raceEl.classList.contains('open')) return closeRace(); if (comparePick) { comparePick = ''; return draw() } if (racePick) { racePick = null; return draw() } closeCard(); select(''); arm({ mode: 'now' }); return }
+  if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return
+  const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
+  if (map[ev.key]) { ev.preventDefault(); walk(map[ev.key]) }
+  else if (ev.key === '/') { ev.preventDefault(); q.focus() }
+  else if (ev.key === 'n') goNow()
+  else if (ev.key === 'r') setReader(!reader)
+  else if (ev.key === 'c') setFold(!folding)
+  else if (ev.key === 'f') fit()
+  else if (ev.key === ' ') { ev.preventDefault(); play() }
+  else if (ev.key === '+' || ev.key === '=') zoomAt(W / 2, H / 2, 1.25)
+  else if (ev.key === '-') zoomAt(W / 2, H / 2, 0.8)
+  else if (ev.key === 'Enter') { ev.preventDefault(); draft.focus() }
+})
+
+/* ───────────────────── state in, acts out, sparks ───────────────── */
+
+function setState(next) {
+  const first = S === null
+  const grew = S && next.nodes.length !== S.nodes.length
+  const was = S
+  const oldHead = G && G.head ? G.head.id : ''
+  S = next
+  if (!S.busy) { ticks = 0; liveText = ''; landing = false }
+  lastRep = G ? G.rep : null
+  G = layout(S)
+  if (replay !== null && replay >= G.order.length - 1) replay = null
+  if (sel && !G.pos.has(sel)) sel = ''
+  chrome()
+  moveTo(G.pos)
+  nameChapters()
+  if (first) { P = G.pos; draw(); snapNow(); drawMini() }
+  else if (grew) follow = true
+  if (follow && NOW && replay === null) { const { fx, fy } = nowFrame(); centerOn(NOW, fx, fy) }
+  if (S.note && S.noteN !== noteSeen) { if (noteSeen !== -1 || S.note) toast(S.note) }
+  noteSeen = S.noteN
+  if (racePick && (!G.head || G.head.id !== oldHead)) racePick = null
+  const head = G.head
+  // The reader: the newest turn's card opens as the turn starts and as it lands,
+  // unless the person is reading another turn.
+  const turned = head && S.isCurrent && replay === null && (first || head.id !== oldHead || (was && was.busy !== S.busy))
+  if (reader && turned && (cardId === '' || cardId === oldHead || cardId === head.id)) {
+    sel = 'n:' + head.id; openCard(head); draw()
+    if (follow && NOW) { const { fx, fy } = nowFrame(); cancelAnimationFrame(camTween); if (first) snapNow(); else centerOn(NOW, fx, fy) }
+  }
+  else if (card.classList.contains('open') && cardId) { const n = G.by.get(cardId); if (n) openCard(n); else closeCard() }
+  if (was && was.busy && !S.busy) alertPerson('Claude has finished', S.here || 'The turn is done.')
+  if (S.waiting && !(was && was.waiting)) alertPerson('Claude needs you', S.waiting.for === 'permission prompt' ? 'A permission prompt is open in Claude Code.' : 'Claude is waiting on you in Claude Code.')
+  if (was && typeof was.charting === 'string' && was.charting.startsWith('race:') && !String(S.charting).startsWith('race:')) openRace()
+  else if (panel && panel.again && panel.kind === 'race') panel.again()
+}
+function spark(tool) {
+  ticks++
+  if (!NOW) return
+  const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.4
+  const dx = Math.cos(angle) * (60 + Math.random() * 40), dy = Math.sin(angle) * (50 + Math.random() * 40)
+  const g = svg('g', { transform: `translate(${NOW.x},${NOW.y})` })
+  g.append(svg('circle', { class: 'spark', r: 3 }), svg('text', { class: 'sparktext', x: 7, y: 3 }, toolName(tool)))
+  L.fx.append(g)
+  const run = g.animate([{ transform: `translate(${NOW.x}px,${NOW.y}px)`, opacity: 1 }, { transform: `translate(${NOW.x + dx}px,${NOW.y + dy}px)`, opacity: 0 }], { duration: 1500, easing: 'cubic-bezier(.2,.7,.3,1)' })
+  run.onfinish = () => g.remove()
+  draw()
+}
+function act(o) {
+  if (SHARED) { if (o.type !== 'read') toast('This is a saved copy of a map: it is read-only.'); return }
+  if (DEMO && o.type === 'sessions') return openSessions({ own: 'b', viewing: 'b', list: [{ id: 'b', title: 'Building a recipe app', turns: 11, at: Date.now() - 6e5, from: 'a', first: '' }, { id: 'a', title: 'Recipe app ideas', turns: 5, at: Date.now() - 7e6, from: '', first: '' }, { id: 'c', title: 'Holiday packing list', turns: 23, at: Date.now() - 9e7, from: '', first: '' }] })
+  if (DEMO) { toast('Demo: ' + o.type + (o.text ? ' · ' + cut(o.text, 50) : '')); return }
+  fetch('/act', { method: 'POST', headers: { 'content-type': 'application/json', 'x-braidway': KEY }, body: JSON.stringify(o) })
+    .then(r => { if (!r.ok) toast('Claude Code did not take that (' + r.status + ')') })
+    .catch(() => toast('Lost the connection to Claude Code'))
+}
+function connect() {
+  if (!KEY) { $('#veil').classList.add('on'); return }
+  const feed = new EventSource('/events?t=' + encodeURIComponent(KEY))
+  feed.onopen = () => { $('#conn').classList.add('ok'); $('#conn').title = 'Connected to Claude Code'; act({ type: 'commands' }); saySeen() }
+  feed.onerror = () => { $('#conn').classList.remove('ok'); $('#conn').title = 'Reconnecting…' }
+  feed.onmessage = ev => {
+    let m
+    try { m = JSON.parse(ev.data) } catch { return }
+    if (m.type === 'state') { setState(m); if (qs.has('once')) feed.close() }
+    else if (m.type === 'stream') {
+      if (m.done) landing = true
+      else { liveText = String(m.text || ''); landing = false }
+      if (cardId && G && G.head && cardId === G.head.id) { if (m.done) askReply(cardId); else refreshReply() }
+      else if (m.done) liveText = ''
+    } else if (m.type === 'commands' && Array.isArray(m.list)) { commands = m.list; showCommands() }
+    else if (m.type === 'chapters' && m.titles) { for (const [key, title] of Object.entries(m.titles)) chapterTitles.set(key, String(title)); draw() }
+    else if (m.type === 'diff') { diffs.set(m.id + ':' + m.index, String(m.text || '')); if (panel && panel.kind === 'race') panel.again() }
+    else if (m.type === 'summary') {
+      if (panel && panel.kind === 'summary') openPanel('Where this session stands', 'Written by Claude with the whole conversation in view, and the branches you left behind.', el => {
+        const out = html('div', 'reply ranout'); out.append(md(String(m.text || '')))
+        const copy = html('button', '', 'Copy as Markdown'); copy.onclick = () => navigator.clipboard.writeText(String(m.text || '')).then(() => toast('Copied'))
+        const row = html('div', 'acts'); row.append(copy)
+        el.append(out, row)
+      })
+    }
+    else if (m.type === 'ask' && Array.isArray(m.questions)) { openAsk(String(m.id), m.questions); alertPerson('Claude is asking', String((m.questions[0] || {}).question || '')) }
+    else if (m.type === 'asked') { if (panel && panel.kind === 'ask' && panel.id === String(m.id)) closeRace() }
+    else if (m.type === 'ran') {
+      const printed = String(m.text || '')
+      if (printed.length < 90 && !printed.includes('\n')) toast(`/${m.name}: ${printed}`)
+      else { panel = { kind: 'ran' }; openPanel('/' + m.name, 'What the command printed.', el => { const out = html('div', 'reply ranout'); out.append(md(printed)); el.append(out) }) }
+    } else if (m.type === 'attached') {
+      const file = files.find(one => one.name === m.name && !one.path)
+      if (!m.path) { files = files.filter(one => one !== file); toast(`Could not attach ${m.name}: ${m.why || 'refused'}`) }
+      else if (file) file.path = m.path
+      drawFiles()
+    }
+    else if (m.type === 'tick') { spark(String(m.tool || 'tool')); if (cardId && G && G.head && cardId === G.head.id && Date.now() - lastRead > 1500) askReply(cardId) }
+    else if (m.type === 'reply' && Array.isArray(m.parts)) {
+      replies.set(String(m.id), m.parts)
+      if (Array.isArray(m.edits)) editsBy.set(String(m.id), m.edits)
+      const n = G && G.by.get(String(m.id))
+      if (landing && n && G.head && n.id === G.head.id) { liveText = ''; landing = false }
+      if (n && cardId === n.id) { const kept = card.scrollTop; renderReply(document.getElementById('reply'), n); renderEdits(document.getElementById('edits'), n); card.scrollTop = kept }
+      if (panel && panel.kind === 'compare') panel.again()
+    } else if (m.type === 'sessions' && Array.isArray(m.list)) { if (panel && panel.kind === 'sessions') openSessions(m) }
+    else if (m.type === 'export' && m.replies) {
+      for (const [id, parts] of Object.entries(m.replies)) replies.set(id, parts)
+      if (wantCopy) { wantCopy = false; makeCopy(true) }
+    }
+  }
+  if (!S) $('#veil').classList.add('on')
+}
+
+function resize() { const r = stage.getBoundingClientRect(); W = r.width; H = r.height; applyCam() }
+window.addEventListener('resize', resize)
+resize()
+arm({ mode: 'now' })
+
+/* ─────────────────────────────── demo ───────────────────────────── */
+
+function demo() {
+  const road = (kind, lead, text, why, then, kids) => ({ kind, lead, text, why, then, kids })
+  // An invented session, about an invented project: sample data, nobody's conversation.
+  const T = [
+    ['a', null, 'help me plan a small recipe-sharing web app', 'Plan the app', 2],
+    ['b', 'a', 'it has to work offline on a phone', 'Must work offline', 5],
+    ['c', 'b', 'could we keep everything in the browser, with no server', 'No server at all', 14],
+    ['d', 'c', 'try syncing two phones with a peer-to-peer library', 'Try peer-to-peer sync', 6],
+    ['e', 'd', 'that drops edits when two phones change one recipe', 'Sync drops edits', 4],
+    ['f', 'c', 'start with local storage and an export to a file', 'Local storage first', 22],
+    ['g', 'f', 'how do i try this on my phone', 'Try it on a phone', 0],
+    ['h', 'g', 'the recipe page is hard to read while cooking. make it better', 'Readable while cooking', 31],
+    ['i', 'h', 'how does the search work under the hood', 'How search works', 3],
+    ['j', 'i', 'could it suggest recipes from what is in my fridge', 'Suggest from the fridge', 7],
+    ['k', 'j', 'yes, and surprise me with something i would not have asked for', 'Surprise me', 44],
+  ]
+  const kinds = ['deeper', 'challenge', 'sideways', 'zoom-out', 'wildcard']
+  const nodes = T.map(([id, up, text, label, tools], i) => ({
+    id, up, text, label, tools, gist: 'Here is what I found and what I would do next about ' + label.toLowerCase() + '.',
+    used: tools ? [['Bash', Math.ceil(tools / 2)], ['Edit', Math.floor(tools / 3)], ['Read', 2]] : [], files: tools > 10 ? ['recipes.ts', 'recipe-page.css'] : [],
+    at: Date.now() - (T.length - i) * 400000, took: tools * 9000, isActive: !['d', 'e'].includes(id), isHead: id === 'k',
+    asks: id === 'f' ? [{ question: 'Where should recipes be kept?', options: [{ label: 'Local storage', isChosen: true }, { label: 'IndexedDB', isChosen: false }] }] : [],
+    via: { f: 'challenge', h: '', i: 'deeper', j: 'wildcard', k: '' }[id] || '',
+    roads: id === 'k' ? [
+      road('deeper', 'Photograph the fridge', 'Let me photograph the fridge instead of typing what is in it', 'Typing ingredients is the slow part.', ['Recognise packaged food', 'Remember what I usually have']),
+      road('challenge', 'Is offline worth it?', 'Is offline-first still worth the complexity, now that suggestions need a model?', 'The newest feature pulls against the oldest decision.', ['Cache suggestions for later', 'Go online-only'], [
+        road('deeper', 'Prototype both', 'Prototype the suggestions both online and cached so we can compare', '', ['Pick one and delete the other']),
+        road('sideways', 'Ask what annoys me', 'List what would annoy me about each while I am cooking', '', ['Add a hands-free mode']),
+      ]),
+      road('sideways', 'Share a shopping list', 'Turn a week of recipes into one shopping list I can share', 'Recipes end at the shop.', ['Group it by aisle', 'Send it to someone']),
+      road('zoom-out', 'What is this for?', 'Step back: what is the one thing this app should do better than a notes app?', 'A good app answers one question.', ['Write the one-line pitch', 'Cut features that miss it']),
+      Object.assign(road('wildcard', 'Cook-along mode', 'Read the recipe aloud one step at a time and wait for me to say next', 'Your hands are busy when you need it most.', ['Timers by voice', 'Scale servings by voice']), { isDeep: true }),
+    ] : i % 2 === 0 || id === 'f' ? kinds.slice(0, 2 + (i % 3)).map((k, j) => road(id === 'f' && j === 0 ? 'asked' : k, ['Dig into it', 'Question that', 'Try the neighbour', 'See the whole'][j], 'A road not taken at turn ' + (i + 1) + ', number ' + (j + 1), 'Because it was there.', [])) : [],
+  }))
+  const sample = '**Short answer:** yes, and it can stay in the browser.\n\n## How it works\n- Recipes are kept in local storage\n- The search index is built when the page loads\n- `exportRecipes()` writes them to one file\n\n```\nrecipes -> index -> results\n```\n\nThat keeps it working with no connection at all.'
+  for (const n of nodes) replies.set(n.id, [{ tools: ['Read', 'Bash', 'Bash'] }, { text: sample }, { tools: ['Edit'] }, { text: 'Done. The tests pass and the page renders.' }])
+  const head = nodes[nodes.length - 1]
+  head.roads[1].preview = { lands: 'Keep offline for recipes; fetch suggestions when there is a connection', text: 'Honestly, **both have a case**.\n\n- Offline keeps the app usable in a kitchen with poor signal\n- Suggestions need a model, which needs a connection\n\nI would keep recipes offline and treat suggestions as a bonus that appears when you are online.' }
+  head.roads[3].preview = { lands: 'One sentence: cook from your phone without touching it', text: 'Stepping back, the app earns its place if it is **easier to cook from than a notes app**.\n\n1. It should be readable at arm’s length\n2. It should not need clean hands\n\nEverything else is decoration, and I would cut sharing before I cut the cooking view.' }
+  setState({ type: 'state', session: 'demo', title: 'Building a recipe app', goal: 'Ship something I would cook from this week', pins: { h: 'This is where the design turned.' }, spent: { small: [14, 52000, 6100], main: [3, 310000, 2400] }, isGit: true, isCurrent: true, position: 3, total: 3, here: 'adding suggestions to an offline recipe app', busy: false, charting: '', note: '', noteN: 0, nodes })
+  $('#conn').classList.add('ok')
+  commands = [{ name: 'compact', description: 'Clear conversation history but keep a summary' }, { name: 'cost', description: 'Show what this session has cost' }, { name: 'braidway', description: 'Open this conversation as a living map' }]
+}
+
+if (SHARED) {
+  const held = JSON.parse(staticEl.textContent)
+  document.body.classList.add('shared')
+  for (const [id, parts] of Object.entries(held.replies || {})) replies.set(id, parts)
+  document.querySelector('#banner span').textContent = 'A saved copy of a Braidway map · ' + new Date(held.savedAt).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) + ' · read-only'
+  setState(held.state)
+} else if (DEMO) { demo(); if (qs.has('race')) openRace() } else connect()
+</script>
+</body>
+</html>
