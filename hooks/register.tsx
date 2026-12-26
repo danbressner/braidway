@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Ask, Link, Mind, Road, RoadKind, TreeRow, TreeView } from '../types'
+import type { Ask, Link, Mind, Picked, Road, RoadKind, TreeRow, TreeView } from '../types'
 
 const PANE = 'braidway'
 const TITLE = 'Braidway'
@@ -51,6 +51,7 @@ const CALM: Mind = {
   goal: '',
   nope: [],
   pins: {},
+  links: {},
   parked: '',
   busy: '',
   note: '',
@@ -64,7 +65,7 @@ const view = atom({ plugin: 'braidway', key: 'view' } as const, EMPTY, {
   shape: 'view-2',
 })
 const mind = atom({ plugin: 'braidway', key: 'mind' } as const, CALM, {
-  shape: 'mind-3',
+  shape: 'mind-4',
 })
 const link = atom({ plugin: 'braidway', key: 'link' } as const, UNLINKED, {
   shape: 'link-1',
@@ -78,6 +79,7 @@ type Kept = {
   goal: string
   nope: string[]
   pins: Record<string, string>
+  links: Record<string, Picked>
 }
 
 /** One change to a file: `old` is '' for a file written whole. */
@@ -164,6 +166,8 @@ let streamedAt = 0
 /** A rewind of the map's own is under way: its load is not one to notice. */
 let isRewinding = false
 let attached = 0
+/** What the next prompt picks up from elsewhere on the map, once it is seen to be that prompt. */
+let picking: { words: string; link: Picked } | null = null
 /** When a page last said it is in front of the person; 0 when none is. */
 let seenAt = 0
 /** Questions Claude asked that wait for an answer on the map, by the call's id. */
@@ -555,6 +559,7 @@ const heal = async ($: EngineInterface, own: string, parsed: Parsed): Promise<vo
   const nexts: Record<string, Road[]> = {}
   const titles: Record<string, string> = {}
   const pins: Record<string, string> = {}
+  const links: Record<string, Picked> = {}
   let here = ''
   let goal = ''
   let nope: string[] = []
@@ -571,6 +576,8 @@ const heal = async ($: EngineInterface, own: string, parsed: Parsed): Promise<vo
           if (parsed.prompts.has(turn)) titles[turn] = title
         for (const [turn, note] of Object.entries(held.pins))
           if (parsed.prompts.has(turn)) pins[turn] = note
+        for (const [turn, link] of Object.entries(held.links))
+          if (parsed.prompts.has(turn)) links[turn] = link
         goal = held.goal || goal
         nope = held.nope.length > 0 ? held.nope : nope
       } catch {
@@ -587,6 +594,8 @@ const heal = async ($: EngineInterface, own: string, parsed: Parsed): Promise<vo
       if (parsed.prompts.has(turn)) titles[turn] = title
     for (const [turn, note] of Object.entries(from.pins))
       if (parsed.prompts.has(turn)) pins[turn] = note
+    for (const [turn, link] of Object.entries(from.links))
+      if (parsed.prompts.has(turn)) links[turn] = link
     here = from.here
     goal = from.goal || goal
     nope = from.nope.length > 0 ? from.nope : nope
@@ -595,6 +604,7 @@ const heal = async ($: EngineInterface, own: string, parsed: Parsed): Promise<vo
     Object.keys(nexts).length === 0 &&
     Object.keys(titles).length === 0 &&
     Object.keys(pins).length === 0 &&
+    Object.keys(links).length === 0 &&
     goal === ''
   )
     return
@@ -603,6 +613,7 @@ const heal = async ($: EngineInterface, own: string, parsed: Parsed): Promise<vo
     nexts: { ...nexts, ...now.nexts },
     titles: { ...titles, ...now.titles },
     pins: { ...pins, ...now.pins },
+    links: { ...links, ...now.links },
     here: now.here || here,
     goal: now.goal || goal,
     nope: now.nope.length > 0 ? now.nope : nope,
@@ -1169,6 +1180,19 @@ const ask = async (
   return plain.isAnswered ? plain.text : ''
 }
 
+/** A link from what the page or the store holds, made safe; null when it names no turn. */
+const pickedOf = (value: unknown): Picked | null => {
+  if (typeof value !== 'object' || value === null) return null
+  const one = value as Record<string, unknown>
+  const from = text(one.from)
+  if (!/^[\w-]{1,80}$/.test(from)) return null
+  const kind = ([...KINDS, 'asked', 'merge'] as string[]).includes(text(one.kind))
+    ? (one.kind as Picked['kind'])
+    : 'sideways'
+
+  return { from, kind, lead: oneLine(text(one.lead), 60), text: oneLine(text(one.text), MAX_ROAD) }
+}
+
 /** What the store holds for a conversation, made safe; null when it is nothing. */
 const keptOf = (value: unknown): Kept | null => {
   if (typeof value !== 'object' || value === null) return null
@@ -1187,10 +1211,17 @@ const keptOf = (value: unknown): Kept | null => {
   for (const [turn, note] of Object.entries((held.pins ?? {}) as Record<string, unknown>))
     pins[turn] = text(note).slice(0, MAX_NOTE)
 
+  const links: Record<string, Picked> = {}
+  for (const [turn, one] of Object.entries((held.links ?? {}) as Record<string, unknown>)) {
+    const link = pickedOf(one)
+    if (link !== null) links[turn] = link
+  }
+
   return {
     nexts,
     titles,
     pins,
+    links,
     here: oneLine(text(held.here), 100),
     goal: oneLine(text(held.goal), MAX_GOAL),
     nope: (Array.isArray(held.nope) ? (held.nope as unknown[]) : [])
@@ -1213,6 +1244,7 @@ const keep = async ($: EngineInterface): Promise<void> => {
       goal: now.goal,
       nope: now.nope,
       pins: now.pins,
+      links: now.links,
     }
     carried = { session: idOf(transcriptPath), ...kept }
     await $.store.set(`roads:${idOf(transcriptPath)}`, kept)
@@ -1253,6 +1285,8 @@ export type MapNode = {
   asks: Ask[]
   /** The kind of charted road the person took to get here; '' for their own. */
   via: RoadKind | ''
+  /** Where the turn's message was picked up from, when not from the turn before it. */
+  from: Picked | null
   /** The roads from here that were not taken; at the head, the open ones. */
   roads: Road[]
 }
@@ -1309,6 +1343,7 @@ export const graphOf = (parsed: Parsed, mood: Mind, isCurrent: boolean): MapNode
       isHead: id === shape.head,
       asks,
       via,
+      from: isCurrent && mood.links[id] && kept.has(mood.links[id]?.from ?? '') ? (mood.links[id] ?? null) : null,
       roads,
     }
   })
@@ -2281,6 +2316,23 @@ const attach = async ($: EngineInterface, name: string, base64: string): Promise
   }
 }
 
+/**
+ * The newest prompt is the one the person sent to pick something up from
+ * elsewhere on the map: the turn is linked to where it came from.
+ */
+const claim = async ($: EngineInterface): Promise<void> => {
+  const held = picking
+  if (held === null) return
+  const at = await behind($)
+  const head = at?.isCurrent ? at.shape.head : null
+  if (!at || head === null || same(at.parsed.prompts.get(head) ?? '') !== held.words) return
+  if (!at.parsed.prompts.has(held.link.from) || held.link.from === head) return void (picking = null)
+  picking = null
+  await update($, mind, was => ({ ...was, links: { ...was.links, [head]: held.link } }))
+  void keep($)
+  await sync($)
+}
+
 /** What the person did on the map, carried out in the session. */
 const act = async ($: EngineInterface, did: Record<string, unknown>): Promise<void> => {
   const words = text(did.text).slice(0, MAX_BODY).trim()
@@ -2324,6 +2376,9 @@ const act = async ($: EngineInterface, did: Record<string, unknown>): Promise<vo
     .filter((one): one is number => Number.isInteger(one))
     .slice(0, 6)
   try {
+    const link = pickedOf(did.link)
+    if (link !== null && words !== '' && (did.type === 'fill' || did.type === 'send'))
+      picking = { words: same(words), link }
     if (did.type === 'fill' && words !== '') {
       const { isFilled } = await $.prompt.fill({ text: words })
       await say($, isFilled ? "It is in Claude Code's prompt box." : 'The prompt box is busy.')
@@ -2567,7 +2622,13 @@ export const register: Register = on => {
       if ((await read($, mind)).parked !== '')
         await update($, mind, now => ({ ...now, parked: '' }))
       if ((await read($, view)).isCurrent)
-        $.clock.after(450, () => void show($, undefined, true).catch(() => undefined))
+        $.clock.after(
+          450,
+          () =>
+            void show($, undefined, true)
+              .then(() => claim($))
+              .catch(() => undefined),
+        )
     }
 
     return started
@@ -2677,6 +2738,9 @@ export const register: Register = on => {
     }
     if (e.agentId === undefined && (await read($, view)).isCurrent)
       void show($, undefined, true)
+        .then(() => claim($))
+        // A prompt that was not the one waited for ends the wait.
+        .then(() => void (picking = null))
         .then(() => chartHead($))
         .then(() => nameTurns($))
         .catch(() => undefined)

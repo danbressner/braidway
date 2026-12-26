@@ -77,6 +77,20 @@ export type TreeView = {
   rows: TreeRow[]
 }
 
+/**
+ * A turn that picked something up from elsewhere on the map: a road passed
+ * over at an earlier turn and sent later, or a branch left behind and brought in.
+ */
+export type Picked = {
+  /** The turn it came from: where the road was offered, or the tip of the branch. */
+  from: string
+  kind: RoadKind | 'merge'
+  /** A few words naming what was picked up. */
+  lead: string
+  /** The road's own message, to tell it from the turn's other roads; '' for a branch. */
+  text: string
+}
+
 /** What the person is doing with the tree, apart from what the file says. */
 export type Mind = {
   /** The picked row's id; '' with none. */
@@ -93,6 +107,8 @@ export type Mind = {
   goal: string
   /** Roads the person turned down, named: not to be offered again. */
   nope: string[]
+  /** Where a turn's message came from when not from the turn before it, by the turn's id. */
+  links: Record<string, Picked>
   /** Turns the person pinned, by id, each with their note ('' for none). */
   pins: Record<string, string>
   /** The turn a rewind left the conversation at, until the next prompt; '' with none. */

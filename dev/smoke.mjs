@@ -56,7 +56,7 @@ try {
 
   // ── a road not taken at an earlier turn: rewinds
   await page.click('g.node[data-key="n:t3"] .stubhit')
-  check('a road not taken arms a rewind', (await text('#bSend')) === 'Rewind & send' && (await text('#fromBadge')).includes('reopens'), await text('#fromBadge'))
+  check('a road not taken arms a rewind', (await text('#bSend')) === 'Rewind & send' && (await text('#fromBadge')).includes('a road from turn'), await text('#fromBadge'))
   await page.click('#bSend')
   check('and sends it from that turn', lastAct('take')?.id === 't3' && lastAct('take')?.send === true && lastAct('take')?.text === 'Take the deeper road from t3', JSON.stringify(lastAct('take')))
 

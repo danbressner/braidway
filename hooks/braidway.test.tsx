@@ -650,3 +650,69 @@ test('the map: what the project taught, a summary, going back, a question answer
   expect(seen.loads).toEqual([5])
   isOver = true
 })
+
+test('a road sent from now links the turn it becomes to the turn it was offered at', async ($, on) => {
+  world(on)
+  type Node = { id: string; from: { from: string; kind: string; lead: string; text: string } | null }
+  const pushed: { type: string; nodes?: Node[] }[] = []
+  const sent: string[] = []
+  const queue: unknown[] = []
+  let isOver = false
+  const said = (value: unknown) => ({ stream: 'stdout' as const, text: `${JSON.stringify(value)}\n` })
+  const until = async (found: () => unknown) => {
+    for (let turn = 0; turn < 500 && !found(); turn++) await new Promise(done => setTimeout(done, 2))
+  }
+  const nodes = () => pushed.filter(one => one.type === 'state').at(-1)?.nodes ?? []
+  on('clock.sleep', () => ({ value: undefined }) as never)
+  on('clock.after', () => ({ value: undefined }) as never)
+  on('store.get', () => ({ value: undefined }) as never)
+  on('store.set', () => ({ value: undefined }) as never)
+  on('store.keys', () => ({ value: [] }) as never)
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
+  on('turn.complete', (_, e) => ({ text: (e as { answer?: string }).answer ?? '' }) as never)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }) as never)
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+
+    return { text: e.text } as never
+  })
+  on('http.fetch', (_, e) => {
+    pushed.push(JSON.parse(String(e.init?.body)))
+
+    return { value: { status: 200, ok: true, headers: {}, text: 'ok' } } as never
+  })
+  on('process.spawn', async function* () {
+    yield said({ ready: true, port: 4711, token: 'k'.repeat(24) })
+    yield said({ viewers: 1 })
+    while (!isOver) {
+      if (queue.length > 0) yield said({ act: queue.shift() })
+      else await new Promise(done => setTimeout(done, 2))
+    }
+
+    return { value: { code: 0, signal: null } }
+  } as never)
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'braidway', args: '' } as never)
+  await until(() => nodes().length === 4)
+  expect(nodes().map(node => node.from)).toEqual([null, null, null, null])
+
+  // The newest prompt is the road's own words, sent from now with where it was offered.
+  const link = { from: 'u1', kind: 'challenge', lead: 'The road from the start', text: 'follow up' }
+  queue.push({ type: 'send', text: 'follow up', link })
+  await until(() => sent.length === 1)
+  expect(sent).toEqual(['follow up'])
+  await $.turn.start({ turnId: 'T', text: 'follow up' } as never)
+  await $.turn.complete({ turnId: 'T', answer: 'ok', reason: 'done' } as never)
+  await until(() => nodes()[3]?.from)
+  expect(nodes().map(node => node.from)).toEqual([null, null, null, link])
+
+  // A link that names no turn of this conversation is not kept; nor is one for words never sent.
+  queue.push({ type: 'send', text: 'something else entirely', link: { from: 'nowhere', kind: 'deeper', lead: '', text: '' } })
+  await until(() => sent.length === 2)
+  await $.turn.start({ turnId: 'U', text: 'something else entirely' } as never)
+  await $.turn.complete({ turnId: 'U', answer: 'ok', reason: 'done' } as never)
+  await new Promise(done => setTimeout(done, 30))
+  expect(nodes().filter(node => node.from).length).toBe(1)
+  isOver = true
+})

@@ -73,6 +73,13 @@
   .edge.on { stroke: var(--path); stroke-width: 3; }
   .edge.off { stroke: var(--left); stroke-width: 1.8; opacity: .75; }
   .halo { fill: none; stroke: var(--path); stroke-width: 13; opacity: .09; stroke-linecap: round; }
+  .echo { fill: none; stroke: var(--k); stroke-width: 1.9; stroke-dasharray: 2 6; stroke-linecap: round; opacity: .85; transition: opacity .15s, stroke-width .15s; }
+  .echohit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+  .echog:hover .echo { opacity: 1; stroke-width: 2.4; stroke-dasharray: none; }
+  .stubg.taken .stub { opacity: .9; stroke-dasharray: none; }
+  .stubg.taken .stubtip { fill: var(--k); opacity: 1; }
+  #bFromNow { display: none; }
+  #composer.past #bFromNow { display: inline-block; }
   .nowline { stroke: #c9d3f5; stroke-width: 1.5; opacity: .35; stroke-dasharray: 2 7; }
 
   .node { cursor: pointer; }
@@ -402,7 +409,7 @@
   <div id="cmds"></div>
   <textarea id="draft" rows="1" placeholder="Pick a road, write your own, or type / for a command…"></textarea>
   <div id="atts"></div>
-  <div class="row"><button id="bAttach" class="ghost" title="Attach files (or drop or paste them here)">📎</button><input id="file" type="file" multiple hidden><span id="hint">Sends to your Claude Code session · <kbd>⌘↵</kbd></span><button id="bStop" title="Stop what Claude is doing">■ Stop</button><button id="bFill" title="Put it in Claude Code's prompt box without sending">To prompt box</button><button id="bSend" class="primary">Send</button></div>
+  <div class="row"><button id="bAttach" class="ghost" title="Attach files (or drop or paste them here)">📎</button><input id="file" type="file" multiple hidden><span id="hint">Sends to your Claude Code session · <kbd>⌘↵</kbd></span><button id="bStop" title="Stop what Claude is doing">■ Stop</button><button id="bFromNow" title="Send this from where the conversation stands now: nothing is rewound, and Claude keeps everything since">Send from now</button><button id="bFill" title="Put it in Claude Code's prompt box without sending">To prompt box</button><button id="bSend" class="primary">Send</button></div>
 </section>
 <div id="wait"></div>
 <div id="banner"><span>Viewing an earlier session (read-only)</span><button id="bCurrent" class="primary">Back to current</button></div>
@@ -515,7 +522,7 @@ function layout(state) {
   const pos = new Map()
   const futs = []
   const rep = new Map() // a folded turn's id → the chapter it is folded into
-  const empty = { gen: ++generation, order, by, head, onPath, pos, futs, rep, view: [], items: new Map(), futBy: new Map(), bounds: { x0: 0, y0: 0, x1: 1, y1: 1 } }
+  const empty = { gen: ++generation, picked: new Map(), order, by, head, onPath, pos, futs, rep, view: [], items: new Map(), futBy: new Map(), bounds: { x0: 0, y0: 0, x1: 1, y1: 1 } }
   if (!head) return empty
 
   // A long plain stretch (one road in, one road out, nothing marked) folds
@@ -524,7 +531,9 @@ function layout(state) {
     const pins = state.pins || {}
     const tail = new Set()
     for (let a = head, k = 0; a && k < KEEP_TAIL; k++, a = a.parent) tail.add(a.id)
-    const plain = n => !!n && n.kids.length === 1 && !!n.parent && n.parent.kids.length === 1 && !tail.has(n.id) &&
+    const tied = new Set()
+    for (const n of order) if (n.from) { tied.add(n.id); tied.add(n.from.from) }
+    const plain = n => !!n && n.kids.length === 1 && !!n.parent && n.parent.kids.length === 1 && !tail.has(n.id) && !tied.has(n.id) &&
       !(n.id in pins) && !n.asks.length && sel !== 'n:' + n.id && cardId !== n.id && comparePick !== n.id && !isHit(n)
     for (const n of order) {
       if (!plain(n) || plain(n.parent)) continue
@@ -536,6 +545,9 @@ function layout(state) {
       for (const m of members) rep.set(m.id, cap)
     }
   }
+  // The roads passed over at a turn and sent later, by that turn and the road's words.
+  const picked = new Map()
+  for (const n of order) if (n.from && n.from.kind !== 'merge') picked.set(n.from.from + '\n' + n.from.text, n)
   const item = n => rep.get(n.id) || n
   const view = []
   for (const n of order) { const it = item(n); if (!it.isCap || it.members[0] === n) view.push(it) }
@@ -598,7 +610,7 @@ function layout(state) {
     b.x0 = Math.min(b.x0, at.x - 150); b.x1 = Math.max(b.x1, at.x + 60 + extra)
     b.y0 = Math.min(b.y0, at.y - 90); b.y1 = Math.max(b.y1, at.y + 90)
   }
-  return { gen: ++generation, order, by, head, onPath, pos, futs, rep, view, items: new Map(view.map(it => [it.id, it])), futBy: new Map(futs.map(f => [f.key, f])), bounds: b }
+  return { gen: ++generation, picked, order, by, head, onPath, pos, futs, rep, view, items: new Map(view.map(it => [it.id, it])), futBy: new Map(futs.map(f => [f.key, f])), bounds: b }
 }
 
 /** Asks Claude Code to name the folded stretches that have no name yet, once each. */
@@ -690,9 +702,31 @@ function draw() {
     }
     const isNow = n === headN
     const pin = S.pins && n.id in S.pins ? 'p' + S.pins[n.id].length : ''
-    const sig = [G.gen, n.label, n.tools, on, isNow, live, n.via, isHit(n), sel === 'n:' + n.id, n.asks.length, pin, comparePick === n.id,
+    const sig = [G.gen, n.label, n.tools, on, isNow, live, n.via, n.from ? n.from.from + n.from.kind : '', isHit(n), sel === 'n:' + n.id, n.asks.length, pin, comparePick === n.id,
       JSON.stringify(n.roads, (key, value) => (key === 'text' || key === 'why' || key === 'then' ? undefined : value))].join('|')
     if (g.sig !== sig) { g.sig = sig; fillNode(g.el, n, on, isNow, live) }
+  }
+
+  // What a turn picked up from elsewhere: an arc over the path from where it
+  // came, lighter than a road, so the map shows the idea's way and not the conversation's.
+  for (const n of G.view) {
+    if (n.isCap || !n.from || n.i > upto) continue
+    const source = G.by.get(n.from.from)
+    const at = P.get('n:' + n.id), start = source && P.get('n:' + (G.rep.get(source.id) || source).id)
+    if (!at || !start) continue
+    const lift = Math.min(190, 54 + Math.abs(at.x - start.x) * 0.16)
+    const top = Math.min(start.y, at.y) - lift
+    const d = `M${start.x},${start.y} C${start.x + 30},${top} ${at.x - 30},${top} ${at.x},${at.y}`
+    const g = keyed(L.halo, 'x:' + n.id, () => { const el = svg('g', { class: 'echog' }); el.append(svg('path', { class: 'echo' }), svg('path', { class: 'echohit' })); return el })
+    g.el.style.setProperty('--k', n.from.kind === 'merge' ? '#6fd3dc' : kindOf(n.from.kind).c)
+    for (const path of g.el.children) path.setAttribute('d', d)
+    if (g.sig !== G.gen) {
+      g.sig = G.gen
+      const words = n.from.kind === 'merge' ? `Brought in from the branch that ended at turn ${source.i + 1}` : `Picked up from turn ${source.i + 1}`
+      g.el.onpointermove = ev => tip(ev, words, n.from.lead || cut(source.label, 60), `Sent at turn ${n.i + 1}, from where the conversation stood then. Click to see where it came from.`, n.from.kind === 'merge' ? '#6fd3dc' : kindOf(n.from.kind).c)
+      g.el.onpointerleave = hideTip
+      g.el.onclick = ev => { ev.stopPropagation(); hideTip(); reveal(source); select('n:' + source.id); openCard(source); follow = false; const where = G.pos.get('n:' + source.id); if (where) centerOn(where, 0.4, 0.45) }
+    }
   }
 
   const hp = headN && P.get('n:' + headN.id)
@@ -846,11 +880,12 @@ function fillNode(g, n, on, isNow, live) {
   const drawRoad = (road, x0, y0, ex, ey, depth) => {
     const kind = kindOf(road.kind)
     const d = `M${x0},${y0} C${x0 + (ex - x0) * 0.4},${y0} ${x0 + (ex - x0) * 0.42},${ey} ${ex},${ey}`
-    const sg = svg('g', { class: 'stubg' + (road.preview ? ' raced' : '') })
+    const later = G.picked.get(n.id + '\n' + road.text)
+    const sg = svg('g', { class: 'stubg' + (road.preview ? ' raced' : '') + (later ? ' taken' : '') })
     sg.style.setProperty('--k', kind.c)
     sg.append(svg('path', { class: 'stub', d }), svg('path', { class: 'stubhit', d }), svg('circle', { class: 'stubtip', cx: ex, cy: ey, r: depth ? 2.4 : 3 }))
     sg.addEventListener('click', ev => { ev.stopPropagation(); armRoad(n, road) })
-    sg.addEventListener('pointermove', ev => tip(ev, kind.n + ' · not taken' + (road.preview ? ' · previewed' : ''), road.lead || road.text, road.preview && road.preview.lands ? '→ ' + road.preview.lands : road.lead ? road.text : 'Click to reopen this road', kind.c))
+    sg.addEventListener('pointermove', ev => tip(ev, kind.n + (later ? ` · picked up later, at turn ${later.i + 1}` : ' · not taken') + (road.preview ? ' · previewed' : ''), road.lead || road.text, road.preview && road.preview.lands ? '→ ' + road.preview.lands : road.lead ? road.text : 'Click to reopen this road', kind.c))
     sg.addEventListener('pointerleave', hideTip)
     g.append(sg)
     if (road.kids && depth < 3) road.kids.slice(0, 3).forEach((kid, j, all) => drawRoad(kid, ex, ey, ex + 44, ey + (j - (all.length - 1) / 2) * 15, depth + 1))
@@ -862,9 +897,11 @@ function fillNode(g, n, on, isNow, live) {
   })
   g.append(svg('circle', { class: 'hitbox', r: r + 9 }))
   if (sel === 'n:' + n.id || comparePick === n.id) g.append(svg('circle', { class: 'pick', r: r + 8 }))
-  if (n.via) {
+  const ringed = n.via ? kindOf(n.via).c : n.from ? (n.from.kind === 'merge' ? '#6fd3dc' : kindOf(n.from.kind).c) : ''
+  if (ringed) {
     const ring = svg('circle', { class: 'ring', r: r + 4 })
-    ring.style.setProperty('--k', kindOf(n.via).c)
+    ring.style.setProperty('--k', ringed)
+    if (!n.via) ring.setAttribute('stroke-dasharray', '3 3')
     g.append(ring)
   }
   g.append(n.asks.length
@@ -1360,6 +1397,13 @@ function openCard(n) {
   if (n.took > 1500) kicker.append(' · took ' + (n.took > 90000 ? Math.round(n.took / 60000) + ' min' : Math.round(n.took / 1000) + ' s'))
   if (n.via) { const b = html('span', 'badge', kindOf(n.via).g + ' ' + kindOf(n.via).n); b.style.setProperty('--k', kindOf(n.via).c); kicker.append(b) }
   if (!G.onPath.has(n.id)) kicker.append(html('span', 'tag', 'left behind'))
+  if (n.from && G.by.has(n.from.from)) {
+    const source = G.by.get(n.from.from)
+    const b = html('button', 'badge ghost', n.from.kind === 'merge' ? `⑂ brought in from turn ${source.i + 1}` : `↷ picked up from turn ${source.i + 1}`)
+    b.style.setProperty('--k', n.from.kind === 'merge' ? '#6fd3dc' : kindOf(n.from.kind).c)
+    b.onclick = () => { reveal(source); select('n:' + source.id); openCard(source); follow = false; const where = G.pos.get('n:' + source.id); if (where) centerOn(where, 0.4, 0.45) }
+    kicker.append(b)
+  }
   const note = S.pins && n.id in S.pins ? S.pins[n.id] : null
   if (S.isCurrent) {
     const star = html('button', 'star ghost' + (note !== null ? ' on' : ''), note !== null ? '★ Pinned' : '☆ Pin')
@@ -1417,7 +1461,7 @@ function openCard(n) {
   if (S.isCurrent) {
     const acts = html('div', 'acts')
     const again = html('button', 'primary', 'Ask this differently'); again.title = 'Rewinds the conversation to just before this turn'
-    again.onclick = () => arm({ mode: 'branch', id: n.id, text: n.text, badge: `⟲ rewinds to before turn ${n.i + 1}`, why: 'Edit it, then send: a new branch starts here.', color: '#6fd3dc' })
+    again.onclick = () => arm({ mode: 'branch', id: n.id, text: n.text, badge: `⟲ rewinds to before turn ${n.i + 1}`, why: 'Edit it, then send: a new branch starts here. Only the conversation is rewound; your files do not change.', color: '#6fd3dc' })
     acts.append(again)
     if (G.onPath.has(n.id) && n !== G.head) {
       const back = html('button', '', '⟲ Go back to here'); back.title = 'The conversation ends at this turn again; nothing is sent. What came after stays on the map as a branch.'
@@ -1461,6 +1505,7 @@ function arm(t) {
   $('#fromWhy').textContent = t.why || ''
   $('#bSend').textContent = t.mode === 'now' ? 'Send' : 'Rewind & send'
   $('#bFill').textContent = t.mode === 'now' ? 'To prompt box' : 'Rewind & edit in terminal'
+  composer.classList.toggle('past', t.mode === 'take')
   sizeDraft()
   if (t.text !== undefined) { draft.focus(); draft.setSelectionRange(draft.value.length, draft.value.length) }
 }
@@ -1471,9 +1516,10 @@ function armFuture(f) {
 function armRoad(n, road) {
   const kind = kindOf(road.kind)
   if (n === G.head) return arm({ mode: 'now', text: road.text, badge: `${kind.g} ${kind.n}`, why: road.why || '', color: kind.c })
-  arm({ mode: 'take', id: n.id, text: road.text, badge: `⟲ reopens a road from turn ${n.i + 1}`, why: `${kind.n}: rewinds to just after that turn.`, color: kind.c })
+  arm({ mode: 'take', id: n.id, text: road.text, badge: `a road from turn ${n.i + 1}`, why: `${kind.n}. Send it from now to build on everything since, or rewind the conversation to that turn (your files do not change).`, color: kind.c,
+    link: { from: n.id, kind: road.kind, lead: road.lead || cut(road.text, 50), text: road.text } })
 }
-function fire(isSend) {
+function fire(isSend, fromNow = false) {
   let text = draft.value.trim()
   if (!text && !files.length) { draft.focus(); return }
   // A slash command the session has is run, not sent as words.
@@ -1485,9 +1531,9 @@ function fire(isSend) {
   }
   if (files.some(file => !file.path)) return toast('Still attaching: one moment.')
   if (files.length) text += `${text ? '\n\n' : ''}Attached file${files.length === 1 ? '' : 's'} to read: ${files.map(file => file.path).join(', ')}`
-  if (target.mode === 'now') act({ type: isSend ? 'send' : 'fill', text })
+  if (fromNow || target.mode === 'now') act({ type: isSend ? 'send' : 'fill', text, ...(target.link ? { link: target.link } : {}) })
   else act({ type: target.mode, id: target.id, text, send: isSend })
-  if (isSend) { ticks = 0; toast(target.mode === 'now' ? (S.busy ? 'Queued: it goes in when Claude finishes this turn' : 'Sent to Claude Code') : 'Rewinding, then sending…') }
+  if (isSend) { ticks = 0; toast(fromNow || target.mode === 'now' ? (S.busy ? 'Queued: it goes in when Claude finishes this turn' : 'Sent to Claude Code') : 'Rewinding, then sending…') }
   files = []; drawFiles()
   arm({ mode: 'now' }); draft.value = ''; sizeDraft(); draft.blur(); select('')
   follow = true
@@ -1536,6 +1582,7 @@ composer.addEventListener('dragover', ev => { ev.preventDefault(); composer.clas
 composer.addEventListener('dragleave', () => composer.classList.remove('dropping'))
 composer.addEventListener('drop', ev => { ev.preventDefault(); composer.classList.remove('dropping'); for (const file of ev.dataTransfer.files) attachFile(file) })
 draft.addEventListener('paste', ev => { const got = [...(ev.clipboardData ? ev.clipboardData.files : [])]; if (got.length) { ev.preventDefault(); got.forEach(attachFile) } })
+$('#bFromNow').onclick = () => fire(true, true)
 $('#bStop').onclick = () => { act({ type: 'stop' }); toast('Stopping…') }
 $('#bSend').onclick = () => fire(true)
 $('#bFill').onclick = () => fire(false)
@@ -1661,7 +1708,7 @@ function openCompare(tips) {
             return `- I asked: ${cut(n.text.replace(/\s+/g, ' '), 300)}\n  You answered: ${cut(said.replace(/\s+/g, ' '), 500)}`
           }).join('\n')
           closeRace()
-          arm({ mode: 'now', text: `Earlier I went down another branch of this conversation and then rewound away from it. Bring what we found there into what we are doing now, and say what changes.\n\nOn that branch:\n${told}`, badge: '⑂ merging a branch', why: 'Edit, then send: Claude folds that branch into this one.', color: '#6fd3dc' })
+          arm({ mode: 'now', text: `Earlier I went down another branch of this conversation and then rewound away from it. Bring what we found there into what we are doing now, and say what changes.\n\nOn that branch:\n${told}`, badge: '⑂ merging a branch', why: 'Edit, then send: Claude folds that branch into this one.', color: '#6fd3dc', link: { from: tip.id, kind: 'merge', lead: cut(tip.label, 50), text: '' } })
         }
         row.append(merge)
       }
@@ -2132,6 +2179,7 @@ function demo() {
     at: Date.now() - (T.length - i) * 400000, took: tools * 9000, isActive: !['d', 'e'].includes(id), isHead: id === 'k',
     asks: id === 'f' ? [{ question: 'Where should recipes be kept?', options: [{ label: 'Local storage', isChosen: true }, { label: 'IndexedDB', isChosen: false }] }] : [],
     via: { f: 'challenge', h: '', i: 'deeper', j: 'wildcard', k: '' }[id] || '',
+    from: id === 'j' ? { from: 'c', kind: 'sideways', lead: 'Try the neighbour', text: 'A road not taken at turn 3, number 3' } : id === 'h' ? { from: 'e', kind: 'merge', lead: 'Sync drops edits', text: '' } : null,
     roads: id === 'k' ? [
       road('deeper', 'Photograph the fridge', 'Let me photograph the fridge instead of typing what is in it', 'Typing ingredients is the slow part.', ['Recognise packaged food', 'Remember what I usually have']),
       road('challenge', 'Is offline worth it?', 'Is offline-first still worth the complexity, now that suggestions need a model?', 'The newest feature pulls against the oldest decision.', ['Cache suggestions for later', 'Go online-only'], [

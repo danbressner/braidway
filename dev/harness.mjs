@@ -163,7 +163,7 @@ export const sample = ({ turns = 8, busy = false, charting = '' } = {}) => {
     nodes.push({
       id, up, text: `Prompt of ${id}, in full.`, label: `Turn ${id}`, gist: `Gist of ${id}.`, tools: (nodes.length * 3) % 11,
       used: [['Bash', 2]], files: [], at: 1798130000000 + nodes.length * 60000, took: 30000, isActive, isHead: false,
-      asks: [], via: '', roads: [road('deeper', id), road('challenge', id)], ...more,
+      asks: [], via: '', from: null, roads: [road('deeper', id), road('challenge', id)], ...more,
     })
   for (let i = 0; i < turns; i++) {
     add(`t${i}`, i ? `t${i - 1}` : null, true)
