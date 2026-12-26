@@ -75,9 +75,10 @@ type Seen = { fills: string[]; loads: number[]; asked: string[]; forks: unknown[
 const world = (
   on: Parameters<TestBody>[1],
   // What the session holds, when a test changes it; and whether a load is answered or left unswapped.
-  more: { rows?: () => readonly unknown[]; isLoaded?: boolean } = {},
+  more: { rows?: () => readonly unknown[]; isLoaded?: boolean; file?: string } = {},
 ): Seen => {
   const seen: Seen = { fills: [], loads: [], asked: [], forks: [] }
+  const file = more.file ?? FILE
   on('command.register', () => ({ value: { command: 'braidway' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.scroll', () => ({}))
@@ -102,20 +103,23 @@ const world = (
     return {
       value: {
         isAnswered: true,
-        text: '1. Go deeper on Vue\n- "Switch back to React"\nShip it as is\n',
+        // A recap is asked for as JSON; the roads come back as bare lines.
+        text: String(e.prompt).includes('{"recap"')
+          ? '{"recap": "You were choosing a library and had picked Vue."}'
+          : '1. Go deeper on Vue\n- "Switch back to React"\nShip it as is\n',
         usage: {},
         model: 'haiku',
       },
     } as never
   })
   on('fs.stat', () => ({
-    value: { kind: 'file', size: FILE.length, mtimeMs: 1, isLink: false, version: 1 },
+    value: { kind: 'file', size: file.length, mtimeMs: 1, isLink: false, version: 1 },
   }))
   on('fs.list', () => ({
-    value: [{ name: 's1.jsonl', kind: 'file', size: FILE.length, mtimeMs: 1, isLink: false }],
+    value: [{ name: 's1.jsonl', kind: 'file', size: file.length, mtimeMs: 1, isLink: false }],
   }))
   on('fs.read', (_, e) => ({
-    value: FILE.slice(e.offset ?? 0, (e.offset ?? 0) + (e.length ?? FILE.length)),
+    value: file.slice(e.offset ?? 0, (e.offset ?? 0) + (e.length ?? file.length)),
   }))
 
   return seen
@@ -714,5 +718,85 @@ test('a road sent from now links the turn it becomes to the turn it was offered 
   await $.turn.complete({ turnId: 'U', answer: 'ok', reason: 'done' } as never)
   await new Promise(done => setTimeout(done, 30))
   expect(nodes().filter(node => node.from).length).toBe(1)
+  isOver = true
+})
+
+test('steering reaches Claude; a starred road is kept; roads that draw on the notes are marked; coming back is welcomed', async ($, on) => {
+  // The same conversation, last moved long ago.
+  const old = FILE.replace('"uuid":"u4"', '"timestamp":"2026-01-01T00:00:00Z","uuid":"u4"')
+  const seen = world(on, { file: old })
+  type Road = { text: string; isHeld?: boolean; isPersonal?: boolean }
+  const pushed: { type: string; text?: string; away?: number; goal?: string; title?: string; nodes?: { isHead: boolean; roads: Road[] }[] }[] = []
+  const queue: unknown[] = []
+  let isOver = false
+  const said = (value: unknown) => ({ stream: 'stdout' as const, text: `${JSON.stringify(value)}\n` })
+  const until = async (found: () => unknown) => {
+    for (let turn = 0; turn < 500 && !found(); turn++) await new Promise(done => setTimeout(done, 2))
+  }
+  const roads = () => pushed.filter(one => one.type === 'state').at(-1)?.nodes?.find(node => node.isHead)?.roads ?? []
+  const heard: (readonly string[] | undefined)[] = []
+  on('clock.sleep', () => ({ value: undefined }) as never)
+  on('clock.after', () => ({ value: undefined }) as never)
+  on('store.get', () => ({ value: undefined }) as never)
+  on('store.set', () => ({ value: undefined }) as never)
+  on('store.keys', () => ({ value: [] }) as never)
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
+  on('prompt.submit', (_, e) => {
+    heard.push(e.context)
+
+    return { text: e.text } as never
+  })
+  on('http.fetch', (_, e) => {
+    pushed.push(JSON.parse(String(e.init?.body)))
+
+    return { value: { status: 200, ok: true, headers: {}, text: 'ok' } } as never
+  })
+  on('process.spawn', async function* () {
+    yield said({ ready: true, port: 4711, token: 'k'.repeat(24) })
+    yield said({ viewers: 1 })
+    while (!isOver) {
+      if (queue.length > 0) yield said({ act: queue.shift() })
+      else await new Promise(done => setTimeout(done, 2))
+    }
+
+    return { value: { code: 0, signal: null } }
+  } as never)
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'braidway', args: '' } as never)
+  await until(() => roads().length === 3 && pushed.some(one => one.type === 'recap'))
+
+  // Back after a long while: a recap of where things stood, written from the conversation's course.
+  const recap = pushed.find(one => one.type === 'recap')
+  expect(recap?.text).toBe('You were choosing a library and had picked Vue.')
+  expect(recap?.away).toBeGreaterThan(24 * 3600_000)
+  expect(seen.asked.find(one => one.includes('{"recap"'))).toMatch(/PERSON: follow up[\s\S]*coming back to this conversation after time away/)
+
+  // The notes here are the kit's one file, which names React and Vue; the person's
+  // prompts name neither, so a road that says one is marked as drawing on the notes.
+  expect(roads().map(road => [road.text, road.isPersonal === true])).toEqual([
+    ['Go deeper on Vue', true],
+    ['Switch back to React', true],
+    ['Ship it as is', false],
+  ])
+
+  // A starred road is kept, and let go again.
+  queue.push({ type: 'hold', id: 'u4', text: 'Ship it as is', on: true })
+  await until(() => roads()[2]?.isHeld)
+  expect(roads().map(road => road.isHeld === true)).toEqual([false, false, true])
+  queue.push({ type: 'hold', id: 'u4', text: 'Ship it as is', on: false })
+  await until(() => !roads()[2]?.isHeld)
+  expect(roads().some(road => road.isHeld)).toBe(false)
+
+  // Nothing set to steer toward: a prompt goes to Claude as it was typed.
+  await $.prompt.submit({ text: 'plain' } as never)
+  expect(heard.at(-1)).toBeUndefined()
+  // Once set, Claude reads it beside every prompt, and the chart is asked whether the conversation has drifted.
+  queue.push({ type: 'goal', text: 'a green Tetris clone' })
+  await until(() => pushed.filter(one => one.type === 'state').at(-1)?.goal === 'a green Tetris clone')
+  await $.prompt.submit({ text: 'lets build a cool new game' } as never)
+  expect(heard.at(-1)?.length).toBe(1)
+  expect(heard.at(-1)?.[0]).toMatch(/steer toward:\n<<<\na green Tetris clone\n>>>\nWork toward it\./)
+  expect(seen.asked.findLast(one => one.includes('a green Tetris clone'))).toMatch(/Also give "drift" beside "here"/)
   isOver = true
 })

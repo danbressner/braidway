@@ -49,6 +49,7 @@ const CALM: Mind = {
   titles: {},
   here: '',
   goal: '',
+  drift: '',
   nope: [],
   pins: {},
   links: {},
@@ -65,7 +66,7 @@ const view = atom({ plugin: 'braidway', key: 'view' } as const, EMPTY, {
   shape: 'view-2',
 })
 const mind = atom({ plugin: 'braidway', key: 'mind' } as const, CALM, {
-  shape: 'mind-4',
+  shape: 'mind-5',
 })
 const link = atom({ plugin: 'braidway', key: 'link' } as const, UNLINKED, {
   shape: 'link-1',
@@ -166,6 +167,8 @@ let streamedAt = 0
 /** A rewind of the map's own is under way: its load is not one to notice. */
 let isRewinding = false
 let attached = 0
+/** The session the person was last welcomed back to, so it happens once a session. */
+let welcomed = ''
 /** What the next prompt picks up from elsewhere on the map, once it is seen to be that prompt. */
 let picking: { words: string; link: Picked } | null = null
 /** When a page last said it is in front of the person; 0 when none is. */
@@ -620,6 +623,9 @@ const heal = async ($: EngineInterface, own: string, parsed: Parsed): Promise<vo
   }))
 }
 
+/** A session's title without the mark a rewind's new session adds to it. */
+const plainTitle = (title: string): string => title.replace(/(\s*\((?:branch|fork)(?:\s*\d+)?\))+\s*$/i, '').trim()
+
 const dirOf = (path: string): string => path.slice(0, path.lastIndexOf('/'))
 const idOf = (path: string): string =>
   path.slice(path.lastIndexOf('/') + 1).replace(/\.jsonl$/, '')
@@ -725,7 +731,7 @@ const show = ($: EngineInterface, session?: string, isQuiet = false): Promise<vo
         status: 'ready' as const,
         note: '',
         session: id,
-        title: parsed.customTitle || parsed.aiTitle || id.slice(0, 8),
+        title: plainTitle(parsed.customTitle || parsed.aiTitle) || id.slice(0, 8),
         isCurrent: id === own,
         origin: parsed.origin,
         prompts: parsed.prompts.size,
@@ -981,7 +987,9 @@ export const brief = (
     (extra.goal
       ? `\n\nThe person has said what they are after in this conversation:\n<<<\n${extra.goal}\n>>>\n` +
         'Weigh every road against that goal, and let each "why" say how the road serves it. ' +
-        'The challenge road may question whether the work still serves the goal.'
+        'The challenge road may question whether the work still serves the goal. Also give ' +
+        '"drift" beside "here": an empty string while the conversation still serves that goal, ' +
+        'else at most 12 words on how it has moved away from it.'
       : '') +
     `\n\nChart ${count} different messages the person could send next` +
     (imagined.length > 0 ? ', supposing the imagined ones had been sent and answered' : '') +
@@ -1044,6 +1052,7 @@ const ROADS_SCHEMA = {
         },
       },
     },
+    drift: { type: 'string' },
   },
 }
 
@@ -1084,6 +1093,8 @@ const roadOf = (value: unknown, depth = 0): Road | null => {
       .slice(0, 2),
   }
   if (one.isDeep === true) road.isDeep = true
+  if (one.isHeld === true) road.isHeld = true
+  if (one.isPersonal === true) road.isPersonal = true
   const seen = one.preview as { text?: unknown; lands?: unknown } | undefined
   if (typeof seen === 'object' && seen !== null && text(seen.text) !== '')
     road.preview = {
@@ -1105,7 +1116,10 @@ const roadOf = (value: unknown, depth = 0): Road | null => {
 }
 
 /** The roads in a model's reply: its JSON, else a line each. */
-export const roadsOf = (reply: string, most: number): { here: string; roads: Road[] } => {
+export const roadsOf = (
+  reply: string,
+  most: number,
+): { here: string; roads: Road[]; drift?: string } => {
   const open = reply.indexOf('{')
   const close = reply.lastIndexOf('}')
   if (open >= 0 && close > open)
@@ -1113,12 +1127,14 @@ export const roadsOf = (reply: string, most: number): { here: string; roads: Roa
       const value = JSON.parse(reply.slice(open, close + 1)) as {
         here?: unknown
         roads?: unknown
+        drift?: unknown
       }
       const roads = (Array.isArray(value.roads) ? (value.roads as unknown[]) : [])
         .map(one => roadOf(one))
         .filter((one): one is Road => one !== null)
         .slice(0, most)
-      if (roads.length > 0) return { here: oneLine(text(value.here), 100), roads }
+      if (roads.length > 0)
+        return { here: oneLine(text(value.here), 100), roads, drift: oneLine(text(value.drift), 120) }
     } catch {
       // Not JSON after all: read it as lines.
     }
@@ -1155,6 +1171,49 @@ const tally = (which: 'small' | 'main', usage: unknown): void => {
     count('cache_creation_input_tokens')
   row[2] = (row[2] ?? 0) + count('output_tokens')
 }
+
+const COMMON = new Set(
+  ('about after again always also assistant before being claude code could does each every from have here ' +
+    'instructions into just keep make more most must never note notes only other person persons project ' +
+    'projects remembers should some standing that their them then there these they this those through use ' +
+    'used using what when where which while will with would your the and for not are was has had can may ' +
+    'any all its our how why who yes format choose relevant clean when saving index memory').split(' '),
+)
+
+/**
+ * The words that are the person's own: names in their notes that the
+ * conversation itself has not used. A road that says one draws on the notes.
+ */
+export const termsOf = (notes: string, parsed: Parsed): Set<string> => {
+  const said = new Set<string>()
+  for (const prompt of parsed.prompts.values())
+    for (const word of prompt.toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? []) said.add(word)
+  const terms = new Set<string>()
+  // A name is a word the notes only ever write with a capital: one they also
+  // write small is an ordinary word that happened to start a sentence.
+  const small = new Set(notes.match(/\b[a-z][a-z'-]+\b/g) ?? [])
+  for (const word of notes.match(/\b[A-Z][A-Za-z'-]+\b/g) ?? []) {
+    const low = word.toLowerCase()
+    if (!COMMON.has(low) && !small.has(low) && !said.has(low)) terms.add(low)
+  }
+
+  return terms
+}
+
+/** Roads, each marked when its words draw on the person's notes; those under it too. */
+const flagged = (roads: Road[], terms: Set<string>): Road[] =>
+  terms.size === 0
+    ? roads
+    : roads.map(road => {
+        const words = `${road.text} ${road.lead} ${road.why} ${road.then.join(' ')}`.toLowerCase()
+        const isPersonal = (words.match(/[a-z][a-z'-]+/g) ?? []).some(word => terms.has(word))
+
+        return {
+          ...road,
+          ...(isPersonal ? { isPersonal: true } : {}),
+          ...(road.kids ? { kids: flagged(road.kids, terms) } : {}),
+        }
+      })
 
 /** One small model call through the session's own client; '' when unanswered. */
 const ask = async (
@@ -1385,6 +1444,7 @@ const sync = ($: EngineInterface): Promise<void> => {
       charting: at.isCurrent ? mood.busy : '',
       isAuto: mood.isAuto,
       goal: at.isCurrent ? mood.goal : '',
+      drift: at.isCurrent ? mood.drift : '',
       pins: at.isCurrent ? mood.pins : {},
       spent,
       isGit: isGit && racerType !== '',
@@ -1409,8 +1469,10 @@ const chart = async ($: EngineInterface, turn: string, isAsked: boolean): Promis
   await update($, mind, was => ({ ...was, busy: turn, note: '' }))
   void sync($)
   let note = ''
-  let found: { here: string; roads: Road[] } = { here: '', roads: [] }
+  let found: { here: string; roads: Road[]; drift?: string } = { here: '', roads: [] }
+  let terms = new Set<string>()
   try {
+    terms = termsOf(await notesOf($), at.parsed)
     const prior = at.isCurrent
       ? await projectTally($, at.id, tallyOf(at.parsed, at.shape, now.nexts, turn))
       : null
@@ -1432,7 +1494,7 @@ const chart = async ($: EngineInterface, turn: string, isAsked: boolean): Promis
       const had = isAsked ? (nexts[turn] ?? []) : []
       const known = new Set(had.map(road => same(road.text)))
       delete nexts[turn]
-      nexts[turn] = [...had, ...found.roads.filter(road => !known.has(same(road.text)))].slice(0, 9)
+      nexts[turn] = [...had, ...flagged(found.roads, terms).filter(road => !known.has(same(road.text)))].slice(0, 9)
       for (const old of Object.keys(nexts).slice(0, -MAX_NEXTS)) delete nexts[old]
     }
 
@@ -1441,6 +1503,7 @@ const chart = async ($: EngineInterface, turn: string, isAsked: boolean): Promis
       busy: '',
       nexts,
       here: turn === at.shape.head && found.here !== '' ? found.here : was.here,
+      drift: turn === at.shape.head && found.roads.length > 0 ? (was.goal === '' ? '' : (found.drift ?? '')) : was.drift,
       note,
       noteN: note === '' ? was.noteN : was.noteN + 1,
     }
@@ -1478,7 +1541,9 @@ const look = async ($: EngineInterface, turn: string, path: readonly number[]): 
   await update($, mind, was => ({ ...was, busy: `f:${turn}:${path.join('.')}`, note: '' }))
   void sync($)
   let found: Road[] = []
+  let terms = new Set<string>()
   try {
+    terms = termsOf(await notesOf($), at.parsed)
     const extra = { notes: await notesOf($), goal: now.goal, nope: now.nope }
     found = roadsOf(
       await ask($, brief(at.parsed, at.shape, turn, imagined, extra), ROADS_SCHEMA, 700),
@@ -1492,7 +1557,7 @@ const look = async ($: EngineInterface, turn: string, path: readonly number[]): 
     busy: '',
     nexts:
       found.length > 0
-        ? { ...was.nexts, [turn]: graft(was.nexts[turn] ?? [], path, found) }
+        ? { ...was.nexts, [turn]: graft(was.nexts[turn] ?? [], path, flagged(found, terms)) }
         : was.nexts,
     note: found.length > 0 ? '' : 'Nothing came back from down that road; try again.',
     noteN: found.length > 0 ? was.noteN : was.noteN + 1,
@@ -1517,6 +1582,7 @@ const chartDeep = async ($: EngineInterface): Promise<void> => {
   await update($, mind, was => ({ ...was, busy: 'deep', note: '' }))
   void sync($)
   let note = ''
+  let terms = new Set<string>()
   let found: { here: string; roads: Road[] } = { here: '', roads: [] }
   try {
     const goal = (await read($, mind)).goal
@@ -1528,6 +1594,7 @@ const chartDeep = async ($: EngineInterface): Promise<void> => {
     })
     tally('main', got.usage)
     if (got.isAnswered) found = roadsOf(got.text, 5)
+    terms = termsOf(await notesOf($), at.parsed)
     if (found.roads.length === 0)
       note = got.isAnswered
         ? 'The full-context chart came back with no roads; try again.'
@@ -1539,7 +1606,7 @@ const chartDeep = async ($: EngineInterface): Promise<void> => {
     const nexts = { ...was.nexts }
     if (found.roads.length > 0) {
       delete nexts[turn]
-      nexts[turn] = found.roads.map(road => ({ ...road, isDeep: true }))
+      nexts[turn] = flagged(found.roads, terms).map(road => ({ ...road, isDeep: true }))
     }
 
     return {
@@ -1891,6 +1958,70 @@ const dismiss = async ($: EngineInterface, turn: string, path: readonly number[]
   void keep($)
 }
 
+const starred = (roads: Road[], words: string, isOn: boolean): Road[] =>
+  roads.map(road => {
+    const { isHeld: _was, ...rest } = road
+    const next: Road = same(road.text) === words ? { ...rest, ...(isOn ? { isHeld: true } : {}) } : road
+
+    return road.kids ? { ...next, kids: starred(road.kids, words, isOn) } : next
+  })
+
+/** Stars a road so it stays within reach, or lets it go. */
+const hold = async ($: EngineInterface, turn: string, words: string, isOn: boolean): Promise<void> => {
+  if (words === '') return
+  await update($, mind, was =>
+    was.nexts[turn] ? { ...was, nexts: { ...was.nexts, [turn]: starred(was.nexts[turn] ?? [], same(words), isOn) } } : was,
+  )
+  void keep($)
+}
+
+/**
+ * The person is back after a while away: a few sentences on where the
+ * conversation stands, written from its recent course by the small model.
+ */
+const welcome = async ($: EngineInterface): Promise<void> => {
+  const at = await behind($)
+  if (!at || !at.isCurrent || welcomed === at.id || isBusy) return
+  welcomed = at.id
+  const head = at.shape.head
+  let last = 0
+  for (const stamp of at.parsed.stamps.values()) if (stamp > last) last = stamp
+  let pause = 45
+  try {
+    const set = await $.store.get('breakMinutes')
+    if (typeof set === 'number' && set >= 1) pause = set
+  } catch {
+    // The usual pause.
+  }
+  const away = Date.now() - last
+  if (head === null || last === 0 || at.shape.path.length < 3 || away < pause * 60_000) return
+  let recap = ''
+  try {
+    const reply = await ask(
+      $,
+      (brief(at.parsed, at.shape, head).split('\n\nChart ')[0] ?? '') +
+        '\n\nThe person is coming back to this conversation after time away. In two or ' +
+        'three plain sentences, addressed to them as "you", say where it stands: what ' +
+        'they were doing, what was settled last, and what was left open. No greeting. ' +
+        'Answer with JSON only: {"recap": "..."}',
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['recap'],
+        properties: { recap: { type: 'string' } },
+      },
+      400,
+    )
+    const open = reply.indexOf('{')
+    const close = reply.lastIndexOf('}')
+    recap = text((JSON.parse(open >= 0 && close > open ? reply.slice(open, close + 1) : '{}') as { recap?: unknown }).recap).slice(0, 900)
+  } catch {
+    // No recap: the map opens as it always does.
+  }
+  if (recap !== '') await post($, { type: 'recap', text: recap, away })
+  await sync($)
+}
+
 /** The sessions of this project, newest first, each with where it was branched from. */
 const sessionsList = async ($: EngineInterface): Promise<void> => {
   const { transcriptPath } = await $.session.info()
@@ -1924,7 +2055,7 @@ const sessionsList = async ($: EngineInterface): Promise<void> => {
         const first = oneLine([...parsed.prompts.values()][0] ?? '', 90)
         row = {
           id,
-          title: parsed.customTitle || parsed.aiTitle || first.slice(0, 60) || id.slice(0, 8),
+          title: plainTitle(parsed.customTitle || parsed.aiTitle) || first.slice(0, 60) || id.slice(0, 8),
           turns: parsed.prompts.size,
           at: file.mtimeMs,
           from: parsed.lineage.at(-1) ?? '',
@@ -1959,6 +2090,14 @@ const exportAll = async ($: EngineInterface): Promise<void> => {
   }
   await post($, { type: 'export', replies })
 }
+
+/** What Claude reads beside each prompt while the person has set something to steer toward. */
+export const steerOf = (goal: string): string =>
+  'The person has set, through the Braidway map, what this session should steer toward:\n<<<\n' +
+  goal +
+  '\n>>>\nWork toward it. Where their message leaves the choice open, choose what serves it. ' +
+  'Where their message plainly asks for something else, do what the message asks and say in ' +
+  'one sentence that it leads away from what they set.'
 
 /** The agent that races one road for real, in a git worktree of its own. */
 const RACER =
@@ -2343,6 +2482,8 @@ const act = async ($: EngineInterface, did: Record<string, unknown>): Promise<vo
   if (did.type === 'sessions') return void (await sessionsList($).catch(() => undefined))
   if (did.type === 'commands') return void (await commandsList($))
   if (did.type === 'seen') return void (seenAt = did.visible === true ? Date.now() : 0)
+  if (did.type === 'hold')
+    return void (await hold($, id, text(did.text), did.on !== false).then(() => sync($)).catch(() => undefined))
   if (did.type === 'chapters') return void (await nameChapters($, did.list).catch(() => undefined))
   if (did.type === 'summary') return void (await summarise($).catch(() => undefined))
   if (did.type === 'diff' && Number.isInteger(did.index))
@@ -2394,7 +2535,7 @@ const act = async ($: EngineInterface, did: Record<string, unknown>): Promise<vo
       if (did.real === true) await raceReal($, id, picks)
       else await race($, id, picks)
     } else if (did.type === 'goal') {
-      await update($, mind, was => ({ ...was, goal: oneLine(words, MAX_GOAL) }))
+      await update($, mind, was => ({ ...was, goal: oneLine(words, MAX_GOAL), drift: '' }))
       void keep($)
       // The roads ahead were charted without it: chart them again, weighed against it.
       const head = (await behind($))?.shape.head
@@ -2451,6 +2592,7 @@ const heard = async ($: EngineInterface, line: string): Promise<void> => {
       await sync($)
       if (had === 0) {
         void commandsList($)
+        void welcome($).catch(() => undefined)
         await chartHead($)
         await nameTurns($)
       }
@@ -2578,6 +2720,15 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // What the person asked the session to steer toward is told to Claude with
+  // every prompt, beside it and unseen: the map's goal is the session's.
+  on('prompt.submit', async ($, e, next) => {
+    const { goal } = await read($, mind)
+    if (goal === '' || e.isMeta === true) return next(e)
+
+    return next({ ...e, context: [...(e.context ?? []), steerOf(goal)] })
+  })
+
   // The racer is the map's to start: the model is not offered it.
   on('agent.offer', ($, e, next) =>
     racerType !== '' && e.agent === racerType ? { isOffered: false } : next(e),
@@ -2594,6 +2745,12 @@ export const register: Register = on => {
             ? 'Braidway will open by itself when a session starts. /braidway manual turns that off.'
             : 'Braidway opens only when you run /braidway.',
       }
+    }
+    const pause = /^break\s+(\d{1,4})$/.exec(word)
+    if (pause) {
+      await $.store.set('breakMinutes', Math.max(1, Number(pause[1])))
+
+      return { text: `Braidway will welcome you back with a recap after ${Math.max(1, Number(pause[1]))} minutes away.` }
     }
     if (word === 'off') {
       unbridge?.()

@@ -55,6 +55,10 @@ try {
   check('⌘↵ sends what was typed', lastAct('send')?.text === 'my own road', JSON.stringify(lastAct('send')))
 
   // ── a road not taken at an earlier turn: rewinds
+  // A turn's roads not taken are folded to a count until the turn is pointed at.
+  check('old roads are folded to a count', (await count('g.node[data-key="n:t3"] .stubg')) === 0 && (await text('g.node[data-key="n:t3"] .more text')) === '2')
+  await page.hover('g.node[data-key="n:t3"] .dot')
+  check('and unfurl when the turn is pointed at', (await count('g.node[data-key="n:t3"] .stubg')) === 2)
   await page.click('g.node[data-key="n:t3"] .stubhit')
   check('a road not taken arms a rewind', (await text('#bSend')) === 'Rewind & send' && (await text('#fromBadge')).includes('a road from turn'), await text('#fromBadge'))
   await page.click('#bSend')
@@ -67,8 +71,10 @@ try {
   await page.click('#bFill')
   check('and branches before that turn', lastAct('branch')?.id === 't5' && lastAct('branch')?.send === false, JSON.stringify(lastAct('branch')))
   await page.click('g.node[data-key="n:t5"] .dot')
-  await page.click('#card button', 'What else was possible')
-  check('“What else was possible?” charts that turn', lastAct('chart')?.id === 't5')
+  check('a turn with roads charted offers no more charting', !(await text('#card')).includes('Chart roads here') && !(await text('#card')).includes('What else was possible'))
+  await page.click('g.node[data-key="n:t1"] .dot')
+  await page.click('#card button', 'Chart roads here')
+  check('a turn with none offers to chart them', lastAct('chart')?.id === 't1')
 
   // ── looking further, full context, the race
   await page.click('#bNow')

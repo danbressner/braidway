@@ -18,6 +18,10 @@ export type Road = {
   why: string
   /** Where it could lead after that, a few words each. */
   then: string[]
+  /** The person starred it: it stays within reach until used or let go. */
+  isHeld?: boolean
+  /** Its words draw on the person's own notes (their instructions, what is remembered of them). */
+  isPersonal?: boolean
   /** Charted by the session's own model with the whole conversation before it. */
   isDeep?: boolean
   /** Where the road would lead: the session's own model's answer to it, unsent. */
@@ -105,6 +109,8 @@ export type Mind = {
   here: string
   /** What the person is after in this conversation, in their words; '' when unsaid. */
   goal: string
+  /** How the conversation has moved away from the goal, in a line; '' while it serves it or none is set. */
+  drift: string
   /** Roads the person turned down, named: not to be offered again. */
   nope: string[]
   /** Where a turn's message came from when not from the turn before it, by the turn's id. */
