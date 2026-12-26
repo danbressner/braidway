@@ -117,6 +117,14 @@ export const start = async ({ port = 47901, debugPort = 9377, width = 1680, heig
     await clickAt(at.x, at.y)
     return at
   }
+  const hover = async (selector, text) => {
+    const at = await where(selector, text)
+    if (!at) throw new Error(`nothing to point at: ${selector}`)
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x - 2, y: at.y - 2 })
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y })
+    await sleep(160)
+    return at
+  }
   const drag = async (x0, y0, x1, y1) => {
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', clickCount: 1 })
     for (let i = 1; i <= 6; i++)
@@ -144,7 +152,7 @@ export const start = async ({ port = 47901, debugPort = 9377, width = 1680, heig
     try { rmSync(profile, { recursive: true, force: true }) } catch { /* Chrome still letting go */ }
   }
 
-  return { acts, lines, errors, push, open, goto, evaluate, where, click, clickAt, drag, wheel, key, type, shot, stop, sleep, token, base }
+  return { acts, lines, errors, push, open, goto, hover, evaluate, where, click, clickAt, drag, wheel, key, type, shot, stop, sleep, token, base }
 }
 
 /** A session's worth of made-up turns: a trunk, two branches left behind, roads at every turn. */
@@ -166,7 +174,8 @@ export const sample = ({ turns = 8, busy = false, charting = '' } = {}) => {
       asks: [], via: '', from: null, roads: [road('deeper', id), road('challenge', id)], ...more,
     })
   for (let i = 0; i < turns; i++) {
-    add(`t${i}`, i ? `t${i - 1}` : null, true)
+    // The second turn has no roads charted: the one place a turn's card offers to chart them.
+    add(`t${i}`, i ? `t${i - 1}` : null, true, i === 1 ? { roads: [] } : {})
     if (i === 2) { add('a0', 't2', false); add('a1', 'a0', false) }
     if (i === 4) add('b0', 't4', false, { roads: [] })
   }

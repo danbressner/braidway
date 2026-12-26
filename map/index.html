@@ -109,7 +109,7 @@
   .chip:hover .pill, .chip.sel .pill { fill: color-mix(in srgb, var(--k) 30%, #0c1222); }
   .chip.sel .pill { stroke-width: 2.4; }
   .chip .glyph { fill: var(--k); font-size: 12.5px; font-weight: 700; text-anchor: middle; pointer-events: none; }
-  .chip .name { fill: var(--ink); font-size: 12.5px; font-weight: 600; pointer-events: none; }
+  .chip .name { fill: var(--ink); font-size: 12.5px; font-weight: 500; pointer-events: none; }
   .chip .twigline { fill: none; stroke: var(--k); stroke-width: 1.2; opacity: .5; stroke-dasharray: 2 4; }
   .chip .twig { fill: var(--dim); font-size: 10.5px; font-style: italic; }
   .chip .twigg { cursor: zoom-in; }
@@ -194,6 +194,33 @@
   @media (max-width: 1120px) { #bFold, #bReader { display: none; } #q { width: 96px; } }
   #bGoal { flex: 0 1 auto; min-width: 0; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-style: dashed; color: var(--dim); }
   #bGoal.set { border-style: solid; border-color: #e2b46c88; color: #e2b46c; }
+  #bGoal.drift { border-color: #ff7a6b; color: #ff9a8d; }
+  .chip .lead { fill: var(--k); font-size: 10px; font-weight: 700; letter-spacing: .06em; pointer-events: none; }
+  .chip .num { fill: var(--faint); font: 600 10px ui-monospace, Menlo, monospace; text-anchor: middle; pointer-events: none; }
+  .chip .star, .shelf .star { cursor: pointer; }
+  .chip .star { opacity: 0; transition: opacity .15s; }
+  .chip:hover .star, .chip.held .star { opacity: 1; }
+  .chip .star circle { fill: #0c1222; stroke: var(--faint); }
+  .chip .star text, .shelf .star text { fill: #e2b46c; font-size: 11px; text-anchor: middle; pointer-events: none; }
+  .shelf .starhit { fill: transparent; }
+  .shelf { cursor: pointer; }
+  .shelf .pill { fill: #0e1526; stroke: var(--k); stroke-width: 1; stroke-dasharray: 3 4; opacity: .9; }
+  .shelf.held .pill { stroke-dasharray: none; stroke-width: 1.4; }
+  .shelf:hover .pill { fill: color-mix(in srgb, var(--k) 18%, #0c1222); }
+  .shelf .glyph { fill: var(--k); font-size: 11.5px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+  .shelf .name { fill: var(--ink); font-size: 12px; font-weight: 500; pointer-events: none; }
+  .shelf .from { fill: var(--faint); font-size: 10.5px; pointer-events: none; }
+  .shelftitle { fill: var(--faint); font-size: 10px; letter-spacing: .12em; }
+  .node .more { cursor: pointer; }
+  .node .more circle { fill: var(--bg); stroke: var(--stub); stroke-width: 1.2; }
+  .node .more text { fill: var(--dim); font-size: 9.5px; font-weight: 600; text-anchor: middle; pointer-events: none; }
+  .node .more:hover circle { stroke: var(--path); }
+  .far .more, .far .shelf, .far .shelftitle { display: none; }
+  #card .road { position: relative; padding-right: 30px; }
+  #card .rstar { position: absolute; right: 8px; top: 6px; color: #e2b46c; cursor: pointer; font-size: 13px; }
+  #race .openroads { display: flex; flex-direction: column; gap: 6px; }
+  #race .openroads button { display: flex; gap: 9px; text-align: left; align-items: baseline; }
+  #race .openroads i { color: var(--k); font-style: normal; font-weight: 700; flex: none; }
   #bPins { color: #e2b46c; display: none; }
   #bPins.some { display: inline-block; }
   #stats .cost { cursor: help; border-bottom: 1px dotted var(--faint); }
@@ -201,6 +228,7 @@
   #pop.open { display: flex; }
   #pop h3 { margin: 0; font-size: 13.5px; }
   #pop p { margin: 0; color: var(--dim); font-size: 12px; }
+  #pop p.eg { color: var(--ink); border-left: 2px solid #e2b46c; padding-left: 9px; }
   #pop textarea, #card textarea.note { width: 100%; resize: vertical; min-height: 54px; background: #0b1122; border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; outline: none; }
   #pop textarea:focus, #card textarea.note:focus { border-color: #e2b46c; }
   #pop .row { display: flex; gap: 7px; justify-content: flex-end; }
@@ -363,7 +391,7 @@
     <img class="logo" alt="" src="data:image/jpeg;base64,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">
     <span class="word">BRAIDWAY</span>
     <div id="titles" style="min-width:0"><h1 id="title"></h1><p id="here"></p></div>
-    <button id="bGoal" class="ghost" title="Say what you are after: the suggested roads are weighed against it">◎ Set a goal</button>
+    <button id="bGoal" class="ghost">◎ Steer toward…</button>
   </div>
   <div class="tools">
     <input id="q" placeholder="Search the map   /" autocomplete="off" spellcheck="false">
@@ -409,7 +437,7 @@
   <div id="cmds"></div>
   <textarea id="draft" rows="1" placeholder="Pick a road, write your own, or type / for a command…"></textarea>
   <div id="atts"></div>
-  <div class="row"><button id="bAttach" class="ghost" title="Attach files (or drop or paste them here)">📎</button><input id="file" type="file" multiple hidden><span id="hint">Sends to your Claude Code session · <kbd>⌘↵</kbd></span><button id="bStop" title="Stop what Claude is doing">■ Stop</button><button id="bFromNow" title="Send this from where the conversation stands now: nothing is rewound, and Claude keeps everything since">Send from now</button><button id="bFill" title="Put it in Claude Code's prompt box without sending">To prompt box</button><button id="bSend" class="primary">Send</button></div>
+  <div class="row"><button id="bAttach" class="ghost" title="Attach files (or drop or paste them here)">📎</button><input id="file" type="file" multiple hidden><span id="hint"><kbd>↵</kbd> sends · <kbd>⇧↵</kbd> new line · <kbd>1</kbd>–<kbd>5</kbd> take a road</span><button id="bStop" title="Stop what Claude is doing">■ Stop</button><button id="bFromNow" title="Send this from where the conversation stands now: nothing is rewound, and Claude keeps everything since">Send from now</button><button id="bFill" title="Put it in Claude Code's prompt box without sending">To prompt box</button><button id="bSend" class="primary">Send</button></div>
 </section>
 <div id="wait"></div>
 <div id="banner"><span>Viewing an earlier session (read-only)</span><button id="bCurrent" class="primary">Back to current</button></div>
@@ -435,7 +463,7 @@ const KINDS = {
   asked: { c: '#ffb86b', g: '◆', n: 'The other answer' },
 }
 const kindOf = k => KINDS[k] || KINDS.sideways
-const DX = 176, SLOT = 160, FH = 50, COL = 340, NOWGAP = 96, FANGAP = 118, CHIP_MAX = 290
+const DX = 176, SLOT = 160, FH = 78, COL = 450, NOWGAP = 96, FANGAP = 118, CHIP_MAX = 380
 
 const qs = new URLSearchParams(location.search)
 const DEMO = qs.has('demo')
@@ -487,6 +515,9 @@ let cardId = ''           // the turn whose card is open
 let reader = sessionStorage.getItem('braidway-reader') !== 'off'
 let racePick = null       // the roads picked to race (their indices), while picking
 let lastRead = 0
+let hovered = ''          // the turn the pointer is over: its roads not taken show while it is
+let furl = 0
+const unfurled = new Set() // turns whose roads not taken the person asked to keep showing
 let liveText = ''         // the words of the reply now arriving
 let landing = false       // the step has ended: its words show until the settled reply comes
 let commands = []         // the session's slash commands, for the message box
@@ -522,7 +553,7 @@ function layout(state) {
   const pos = new Map()
   const futs = []
   const rep = new Map() // a folded turn's id → the chapter it is folded into
-  const empty = { gen: ++generation, picked: new Map(), order, by, head, onPath, pos, futs, rep, view: [], items: new Map(), futBy: new Map(), bounds: { x0: 0, y0: 0, x1: 1, y1: 1 } }
+  const empty = { gen: ++generation, shelf: [], picked: new Map(), order, by, head, onPath, pos, futs, rep, view: [], items: new Map(), futBy: new Map(), bounds: { x0: 0, y0: 0, x1: 1, y1: 1 } }
   if (!head) return empty
 
   // A long plain stretch (one road in, one road out, nothing marked) folds
@@ -548,6 +579,21 @@ function layout(state) {
   // The roads passed over at a turn and sent later, by that turn and the road's words.
   const picked = new Map()
   for (const n of order) if (n.from && n.from.kind !== 'merge') picked.set(n.from.from + '\n' + n.from.text, n)
+  // Kept within reach near now: the roads the person starred, and a few passed over in the last turns.
+  const shelf = []
+  if (state.isCurrent && replay === null) {
+    const seen = new Set()
+    const add = (n, road, isHeld) => {
+      const key = n.id + '\n' + road.text
+      if (seen.has(key) || picked.has(key)) return false
+      seen.add(key); shelf.push({ node: n, road, isHeld })
+      return true
+    }
+    for (const n of order) if (n !== head) for (const road of n.roads) if (road.isHeld) add(n, road, true)
+    let recent = 0
+    for (let back = head.parent, hop = 0; back && hop < 3 && recent < 4; hop++, back = back.parent)
+      for (const road of back.roads.slice(0, 2)) if (recent < 4 && road.kind !== 'asked' && add(back, road, false)) recent++
+  }
   const item = n => rep.get(n.id) || n
   const view = []
   for (const n of order) { const it = item(n); if (!it.isCap || it.members[0] === n) view.push(it) }
@@ -591,14 +637,16 @@ function layout(state) {
   const fan = (roads, path, depth) => roads.forEach((road, j) => {
     const p = [...path, j]
     const key = 'f:' + head.id + ':' + p.join('.')
-    // The chip is as wide as its words, up to a limit; words past the limit are cut to fit, never run over.
-    const font = '600 12.5px ' + FONT
-    let label = road.lead || cut(road.text, 30)
-    while (label.length > 8 && widthOf(label, font) + 52 > CHIP_MAX) label = cut(label.replace(/…$/, ''), label.length - 1)
-    if (label !== (road.lead || cut(road.text, 30)) && !label.endsWith('…')) label = label.trimEnd() + '…'
-    const w = Math.min(CHIP_MAX, Math.max(74, widthOf(label, font) + 52))
+    // A chip says the message itself, on up to two lines, under the road's name in small capitals.
+    const font = '500 12.5px ' + FONT
+    const lead = road.lead ? cut(road.lead, 44) : ''
+    const lines = wrapLines(road.text, font, CHIP_MAX - 52, 2)
+    const widest = Math.max(lead ? widthOf(lead.toUpperCase(), '700 10px ' + FONT) * 1.1 : 0, ...lines.map(line => widthOf(line, font)))
+    const w = Math.min(CHIP_MAX, Math.max(120, widest + 52))
+    const h = (lead ? 16 : 0) + lines.length * 16 + 16
+    const label = lead + '\n' + lines.join('\n')
     pos.set(key, { x: nowX + FANGAP + depth * COL, y: fy + (leaves(road) * FH) / 2 })
-    futs.push({ key, road, path: p, depth, w, label, parentKey: path.length ? 'f:' + head.id + ':' + path.join('.') : 'now' })
+    futs.push({ key, road, path: p, depth, w, h, lead, lines, label, parentKey: path.length ? 'f:' + head.id + ':' + path.join('.') : 'now' })
     if (road.kids && road.kids.length) fan(road.kids, p, depth + 1)
     else fy += FH
   })
@@ -606,11 +654,12 @@ function layout(state) {
 
   const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
   for (const [key, at] of pos) {
-    const extra = key.startsWith('f:') ? 390 : 0
+    const extra = key.startsWith('f:') ? 480 : 0
     b.x0 = Math.min(b.x0, at.x - 150); b.x1 = Math.max(b.x1, at.x + 60 + extra)
     b.y0 = Math.min(b.y0, at.y - 90); b.y1 = Math.max(b.y1, at.y + 90)
   }
-  return { gen: ++generation, picked, order, by, head, onPath, pos, futs, rep, view, items: new Map(view.map(it => [it.id, it])), futBy: new Map(futs.map(f => [f.key, f])), bounds: b }
+  if (shelf.length) { b.y1 = Math.max(b.y1, fanY + fanH / 2 + 200 + shelf.length * 30); b.x1 = Math.max(b.x1, nowX + FANGAP + 520) }
+  return { gen: ++generation, shelf, picked, order, by, head, onPath, pos, futs, rep, view, items: new Map(view.map(it => [it.id, it])), futBy: new Map(futs.map(f => [f.key, f])), bounds: b }
 }
 
 /** Asks Claude Code to name the folded stretches that have no name yet, once each. */
@@ -663,6 +712,25 @@ const curve = (a, b) => {
   // A long way on: bend to the new lane at once, then run straight along it.
   return `M${a.x},${a.y} C${a.x + DX * 0.5},${a.y} ${a.x + DX * 0.5},${b.y} ${a.x + DX},${b.y} L${b.x},${b.y}`
 }
+/** Words broken into lines no wider than `max`, at most `most` of them: the last is cut where it would run over. */
+function wrapLines(words, font, max, most) {
+  const lines = []
+  let line = ''
+  for (const word of String(words).split(/\s+/).filter(Boolean)) {
+    const next = line ? line + ' ' + word : word
+    if (widthOf(next, font) <= max || !line) { line = next; continue }
+    lines.push(line); line = word
+    if (lines.length === most) break
+  }
+  if (lines.length < most && line) lines.push(line)
+  else if (lines.length === most && line && lines.join(' ').length < String(words).trim().length) {
+    let last = lines[most - 1]
+    while (last.length > 4 && widthOf(last + '…', font) > max) last = last.slice(0, -1)
+    lines[most - 1] = last.trimEnd() + '…'
+  }
+  for (let i = 0; i < lines.length; i++) while (lines[i].length > 4 && widthOf(lines[i], font) > max) lines[i] = lines[i].slice(0, -2).trimEnd() + '…'
+  return lines.length ? lines : ['']
+}
 const ancestors = n => { const set = new Set(); for (let a = n; a; a = a.parent) set.add(a.id); return set }
 const isHit = n => query !== '' && (n.text + ' ' + n.label + ' ' + n.gist).toLowerCase().includes(query)
 
@@ -702,7 +770,7 @@ function draw() {
     }
     const isNow = n === headN
     const pin = S.pins && n.id in S.pins ? 'p' + S.pins[n.id].length : ''
-    const sig = [G.gen, n.label, n.tools, on, isNow, live, n.via, n.from ? n.from.from + n.from.kind : '', isHit(n), sel === 'n:' + n.id, n.asks.length, pin, comparePick === n.id,
+    const sig = [G.gen, hovered === n.id, unfurled.has(n.id), n.label, n.tools, on, isNow, live, n.via, n.from ? n.from.from + n.from.kind : '', isHit(n), sel === 'n:' + n.id, n.asks.length, pin, comparePick === n.id,
       JSON.stringify(n.roads, (key, value) => (key === 'text' || key === 'why' || key === 'then' ? undefined : value))].join('|')
     if (g.sig !== sig) { g.sig = sig; fillNode(g.el, n, on, isNow, live) }
   }
@@ -769,7 +837,7 @@ function draw() {
       e.style.setProperty('--k', kindOf(f.road.kind).c)
       const c = keyed(L.futs, f.key, () => svg('g'))
       c.el.setAttribute('transform', `translate(${at.x},${at.y})`)
-      const sig = [G.gen, f.label, f.w, f.road.kind, (f.road.kids || []).length, (f.road.then || []).join('~'), sel === f.key, S.charting === f.key, !!f.road.isDeep, isPicked(f), isRacing(f), f.road.preview ? f.road.preview.lands + '!' : ''].join('|')
+      const sig = [G.gen, f.label, f.w, f.h, !!f.road.isHeld, f.road.kind, (f.road.kids || []).length, (f.road.then || []).join('~'), sel === f.key, S.charting === f.key, !!f.road.isDeep, isPicked(f), isRacing(f), f.road.preview ? f.road.preview.lands + '!' : ''].join('|')
       if (c.sig !== sig) { c.sig = sig; fillChip(c.el, f) }
     }
     const now = P.get('now')
@@ -814,6 +882,7 @@ function draw() {
     b.setAttribute('class', 'deepbtn' + (isDeep ? ' busy' : ''))
     b.querySelector('text').textContent = isDeep ? '◆  Claude is reading it all…' : '◆  Chart with full context'
     b.setAttribute('transform', `translate(${now.x + FANGAP},${low + 52})`)
+    let foot = low + 52
     if (G.head.roads.length) {
       const racing = typeof S.charting === 'string' && S.charting.startsWith('race:')
       const picked = racePick ? racePick.size : 0
@@ -864,7 +933,38 @@ function draw() {
           return g
         }).el
         v.setAttribute('transform', `translate(${now.x + FANGAP + 244},${row})`)
+        row += 36
       }
+      foot = row - 36
+    }
+    // Later: roads still open from earlier turns, a click away from being sent from now.
+    if (G.shelf.length) {
+      const title = keyed(L.futs, 'l:title', () => svg('text', { class: 'shelftitle' }, 'LATER · roads still open from earlier turns')).el
+      title.setAttribute('x', now.x + FANGAP + 2); title.setAttribute('y', foot + 46)
+      G.shelf.forEach((one, at) => {
+        const kind = kindOf(one.road.kind)
+        const row = keyed(L.futs, 'l:' + one.node.id + ':' + at, () => svg('g')).el
+        row.setAttribute('transform', `translate(${now.x + FANGAP},${foot + 68 + at * 30})`)
+        const sig = [G.gen, one.road.text, one.isHeld].join('|')
+        if (row.dataset.sig === sig) return
+        row.dataset.sig = sig
+        row.replaceChildren()
+        row.setAttribute('class', 'shelf' + (one.isHeld ? ' held' : ''))
+        row.style.setProperty('--k', kind.c)
+        const words = cut(one.road.text, 58), from = `turn ${one.node.i + 1}`
+        const w = Math.min(520, widthOf(words, '500 12px ' + FONT) + widthOf(from, '500 10.5px ' + FONT) + 86)
+        const star = svg('g', { class: 'star', transform: 'translate(13,0)' })
+        star.append(svg('circle', { r: 9, class: 'starhit' }), svg('text', { x: 0, y: 4 }, one.isHeld ? '★' : '☆'))
+        star.addEventListener('click', ev => { ev.stopPropagation(); holdRoad(one.node, one.road) })
+        star.addEventListener('pointermove', ev => tip(ev, 'Later', one.isHeld ? 'Kept for later: click to let it go' : 'Star it to keep it here', one.isHeld ? '' : 'Unstarred roads stay here for a few turns, then make way for newer ones.', '#e2b46c'))
+        star.addEventListener('pointerleave', hideTip)
+        const body = svg('g')
+        body.append(svg('rect', { class: 'pill', x: 0, y: -12, width: w, height: 24, rx: 12 }), svg('text', { class: 'glyph', x: 34, y: 4 }, kind.g), svg('text', { class: 'name', x: 46, y: 4 }, words), svg('text', { class: 'from', x: w - 12, y: 4, 'text-anchor': 'end' }, from))
+        body.addEventListener('click', ev => { ev.stopPropagation(); armRoad(one.node, one.road) })
+        body.addEventListener('pointermove', ev => tip(ev, kind.n + ` · from turn ${one.node.i + 1}`, one.road.text, 'Click to load it: send it from now, or rewind to that turn.', kind.c))
+        body.addEventListener('pointerleave', hideTip)
+        row.append(body, star)
+      })
     }
   }
   sweep()
@@ -890,11 +990,24 @@ function fillNode(g, n, on, isNow, live) {
     g.append(sg)
     if (road.kids && depth < 3) road.kids.slice(0, 3).forEach((kid, j, all) => drawRoad(kid, ex, ey, ex + 44, ey + (j - (all.length - 1) / 2) * 15, depth + 1))
   }
-  // The live head's roads are the open fan instead.
+  // The live head's roads are the open fan instead. On the turns behind, the
+  // roads that mean something (starred, previewed, looked down, picked up later)
+  // are always drawn; the rest are a count, and open when the turn is pointed at.
+  const isOpen = sel === 'n:' + n.id || hovered === n.id || unfurled.has(n.id)
+  let folded = 0
   if (!(isNow && live)) n.roads.slice(0, 6).forEach((road, j) => {
+    const matters = road.isHeld || road.preview || (road.kids && road.kids.length) || G.picked.get(n.id + '\n' + road.text)
+    if (!isOpen && !matters) { folded++; return }
     const side = j % 2 === 0 ? 1 : -1, rank = Math.floor(j / 2)
     drawRoad(road, 0, 0, 76 + rank * 15 + (hash(n.id + j) % 16), side * (36 + rank * 18), 0)
   })
+  if (folded) {
+    const more = svg('g', { class: 'more', transform: `translate(${r + 11},${r + 9})` })
+    more.append(svg('circle', { r: 8 }), svg('text', { x: 0, y: 3.4 }, String(folded)))
+    more.addEventListener('click', ev => { ev.stopPropagation(); unfurled.add(n.id); draw() })
+    more.addEventListener('pointermove', ev => { ev.stopPropagation(); tip(ev, `${folded} road${folded === 1 ? '' : 's'} not taken here`, 'Point at the turn to see them', 'Click to keep them showing.') })
+    g.append(more)
+  }
   g.append(svg('circle', { class: 'hitbox', r: r + 9 }))
   if (sel === 'n:' + n.id || comparePick === n.id) g.append(svg('circle', { class: 'pick', r: r + 8 }))
   const ringed = n.via ? kindOf(n.via).c : n.from ? (n.from.kind === 'merge' ? '#6fd3dc' : kindOf(n.from.kind).c) : ''
@@ -916,7 +1029,9 @@ function fillNode(g, n, on, isNow, live) {
     select('n:' + n.id); openCard(n)
   }
   g.onpointermove = ev => { if (!ev.target.closest('.stubg')) tip(ev, `Turn ${n.i + 1}` + (note !== null ? ' · ★ pinned' : ''), cut(n.text, 200), note ? '★ ' + note : n.gist ? '↳ ' + cut(n.gist, 140) : '') }
-  g.onpointerleave = hideTip
+  // Pointing at a turn unfurls its roads; leaving it folds them again, after a moment.
+  g.onpointerenter = () => { clearTimeout(furl); if (hovered !== n.id) { hovered = n.id; draw() } }
+  g.onpointerleave = () => { hideTip(); clearTimeout(furl); furl = setTimeout(() => { if (hovered === n.id) { hovered = ''; draw() } }, 260) }
 }
 
 /** A chapter: a stretch of plain turns folded into one. A click unfolds it. */
@@ -947,34 +1062,40 @@ const isRacing = f => f.depth === 0 && ((typeof S.charting === 'string' && S.cha
 
 function fillChip(g, f) {
   const kind = kindOf(f.road.kind)
+  const top = -f.h / 2
   g.replaceChildren()
-  g.setAttribute('class', 'chip' + (sel === f.key ? ' sel' : '') + (S.charting === f.key ? ' looking' : '') + (f.road.isDeep ? ' deep' : '') + (isPicked(f) ? ' picked' : '') + (isRacing(f) ? ' racing' : ''))
+  g.setAttribute('class', 'chip' + (sel === f.key ? ' sel' : '') + (S.charting === f.key ? ' looking' : '') + (f.road.isDeep ? ' deep' : '') + (isPicked(f) ? ' picked' : '') + (isRacing(f) ? ' racing' : '') + (f.road.isHeld ? ' held' : ''))
   g.style.setProperty('--k', kind.c)
   const body = svg('g')
-  body.append(
-    svg('rect', { class: 'pill', x: 0, y: -15, width: f.w, height: 30, rx: 15 }),
-    svg('text', { class: 'glyph', x: 16, y: 4.5 }, kind.g),
-    svg('text', { class: 'name', x: 30, y: 4.5 }, f.label),
-  )
-  if (f.road.isDeep) body.append(svg('text', { class: 'mark', x: f.w - 13, y: -4 }, '◆'))
+  body.append(svg('rect', { class: 'pill', x: 0, y: top, width: f.w, height: f.h, rx: 14 }), svg('text', { class: 'glyph', x: 16, y: top + 20 }, kind.g))
+  if (f.lead) body.append(svg('text', { class: 'lead', x: 30, y: top + 18 }, f.lead.toUpperCase()))
+  f.lines.forEach((line, at) => body.append(svg('text', { class: 'name', x: f.lead ? 16 : 30, y: top + (f.lead ? 35 : 20) + at * 16 }, line)))
+  // The number that takes the road from the keyboard.
+  if (f.depth === 0 && f.path[0] < 5) body.append(svg('text', { class: 'num', x: f.w - 11, y: top + f.h - 7 }, String(f.path[0] + 1)))
+  if (f.road.isDeep) body.append(svg('text', { class: 'mark', x: f.w - 13, y: top + 13 }, '◆'))
   body.addEventListener('click', ev => {
     ev.stopPropagation()
     select(f.key); armFuture(f)
   })
-  body.addEventListener('pointermove', ev => tip(ev, kind.n + (f.road.isDeep ? ' · charted with full context' : ''), f.road.text, f.road.why, kind.c))
+  body.addEventListener('pointermove', ev => tip(ev, kind.n + (f.road.isDeep ? ' · charted with full context' : '') + (f.depth === 0 && f.path[0] < 5 ? ` · press ${f.path[0] + 1}` : ''), f.road.text, f.road.why, kind.c))
   body.addEventListener('pointerleave', hideTip)
   g.append(body)
   if (S.isCurrent) {
-    const no = svg('g', { class: 'nope', transform: `translate(${f.w - 3},-17)` })
+    const no = svg('g', { class: 'nope', transform: `translate(${f.w - 3},${top - 2})` })
     no.append(svg('circle', { r: 7 }), svg('text', { x: 0, y: 3.3 }, '×'))
     no.addEventListener('click', ev => { ev.stopPropagation(); act({ type: 'dismiss', id: G.head.id, path: f.path }); toast('Turned down: nothing like it will be offered again.') })
     no.addEventListener('pointermove', ev => tip(ev, 'Not this', 'Turn this road down', 'It leaves the map, and the next charts steer away from roads like it.', '#ff7a6b'))
     no.addEventListener('pointerleave', hideTip)
-    g.append(no)
+    const star = svg('g', { class: 'star', transform: `translate(${f.w - 22},${top - 2})` })
+    star.append(svg('circle', { r: 7 }), svg('text', { x: 0, y: 3.4 }, f.road.isHeld ? '★' : '☆'))
+    star.addEventListener('click', ev => { ev.stopPropagation(); holdRoad(G.head, f.road) })
+    star.addEventListener('pointermove', ev => tip(ev, 'Later', f.road.isHeld ? 'Kept for later' : 'Keep this road for later', 'It stays within reach beside the roads ahead, whichever way the conversation goes, until you take it or let it go.', '#e2b46c'))
+    star.addEventListener('pointerleave', hideTip)
+    g.append(star, no)
   }
   if (f.depth === 0 && S.isCurrent) {
     // A tick on each road: pick up to three, then preview them.
-    const flag = svg('g', { class: 'flag', transform: `translate(-15,-17)` })
+    const flag = svg('g', { class: 'flag', transform: `translate(-15,${top - 2})` })
     flag.append(svg('circle', { r: 8.5 }), svg('text', { x: 0, y: 3.5 }, isPicked(f) ? '✓' : '+'))
     flag.addEventListener('click', ev => { ev.stopPropagation(); togglePick(f.path[0]) })
     flag.addEventListener('pointermove', ev => tip(ev, 'Preview', isPicked(f) ? 'Picked to preview' : 'Pick this road to preview', 'Tick up to three, then press “Preview the picked”. A preview sends nothing: Claude drafts where each road would lead, side by side.', '#e2b46c'))
@@ -983,8 +1104,8 @@ function fillChip(g, f) {
   }
   const hasKids = !!(f.road.kids && f.road.kids.length)
   if (f.road.preview && hasKids) {
-    // Its own roads take the room beside it: a flag on the chip opens the race.
-    const flag = svg('text', { class: 'lands landsg', x: f.w - 27, y: -5 }, '→')
+    // Its own roads take the room beside it: a mark on the chip opens the previews.
+    const flag = svg('text', { class: 'lands landsg', x: f.w - 27, y: top + 13 }, '→')
     flag.addEventListener('click', ev => { ev.stopPropagation(); openRace() })
     g.append(flag)
   } else if (f.road.preview) {
@@ -997,7 +1118,7 @@ function fillChip(g, f) {
     lg.addEventListener('pointermove', ev => tip(ev, f.road.preview.isReal ? 'Tried for real' : 'Previewed', f.road.preview.lands || 'See where it leads', 'Click to compare the previews side by side', kind.c))
     lg.addEventListener('pointerleave', hideTip)
     g.append(lg)
-  } else if (!(f.road.kids && f.road.kids.length)) {
+  } else if (!hasKids) {
     const then = (f.road.then || []).slice(0, 2)
     const tg = svg('g', { class: 'twigg' })
     then.forEach((t, i) => {
@@ -1013,6 +1134,15 @@ function fillChip(g, f) {
     tg.addEventListener('pointerleave', hideTip)
     g.append(tg)
   }
+}
+
+/** Stars a road so it stays within reach, or lets it go: here at once, and kept by Claude Code. */
+function holdRoad(n, road) {
+  if (road.kind === 'asked') return toast('An answer you passed over stays on its turn: it cannot be starred.')
+  road.isHeld = !road.isHeld
+  act({ type: 'hold', id: n.id, text: road.text, on: road.isHeld })
+  toast(road.isHeld ? 'Kept for later: it stays beside the roads ahead.' : 'Let go.')
+  relayout()
 }
 
 /* ───────────────────────── tween and camera ─────────────────────── */
@@ -1069,7 +1199,8 @@ function camTo(to, ms = 480) {
   }
   camTween = requestAnimationFrame(step)
 }
-const nowFrame = () => ({ fx: document.body.classList.contains('carded') ? Math.max(0.16, ((W - card.offsetWidth - 30) * 0.46) / W) : 0.5, fy: 0.45 })
+// Now sits a little above the middle; higher when roads kept for later hang beneath the ones ahead.
+const nowFrame = () => ({ fx: document.body.classList.contains('carded') ? Math.max(0.16, ((W - card.offsetWidth - 30) * 0.46) / W) : 0.5, fy: G && G.shelf.length ? Math.max(0.3, 0.44 - G.shelf.length * 0.022) : 0.45 })
 function snapNow() { const { fx, fy } = nowFrame(); cam.x = W * fx - NOW.x * cam.k; cam.y = H * fy - NOW.y * cam.k; applyCam() }
 function centerOn(at, fx = 0.5, fy = 0.45, k = cam.k) { camTo({ k, x: W * fx - at.x * k, y: H * fy - at.y * k }) }
 function goNow() { follow = true; if (replay !== null) setReplay(null); if (NOW) { const { fx, fy } = nowFrame(); centerOn(NOW, fx, fy, Math.max(cam.k, 0.8)) } }
@@ -1145,8 +1276,10 @@ function chrome() {
     stats.append(cost)
   }
   const goal = $('#bGoal')
-  goal.textContent = S.goal ? '◎ ' + S.goal : '◎ Set a goal'
+  goal.textContent = S.goal ? (S.drift ? '⚠ Drifting from: ' : '◎ Steering toward: ') + S.goal : '◎ Steer toward…'
   goal.classList.toggle('set', !!S.goal)
+  goal.classList.toggle('drift', !!S.goal && !!S.drift)
+  goal.title = S.goal ? (S.drift ? `The conversation has moved away from it: ${S.drift}` : 'Claude is told this with every message, and the roads ahead are weighed against it. Click to change it.') : 'Say what this session should steer toward: Claude is told it with every message, and the roads ahead are weighed against it'
   goal.style.display = S.isCurrent ? '' : 'none'
   const pinned = Object.keys(S.pins || {}).filter(id => G.by.has(id))
   $('#bPins').textContent = '★ ' + pinned.length
@@ -1171,7 +1304,10 @@ function chrome() {
   legend.replaceChildren(html('div', 't', 'Roads you took'))
   const took = {}
   let own = 0
-  for (const n of G.order) { if (n.via) took[n.via] = (took[n.via] || 0) + 1; else if (n.parent && n.parent.roads.length) own++ }
+  for (const n of G.order) {
+    const kind = n.via || (n.from && n.from.kind !== 'merge' ? n.from.kind : '')
+    if (kind) took[kind] = (took[kind] || 0) + 1; else if (n.parent && n.parent.roads.length) own++
+  }
   for (const k of ['deeper', 'challenge', 'sideways', 'zoom-out', 'wildcard']) {
     const row = html('div', 'k'); row.style.setProperty('--k', KINDS[k].c)
     row.append(html('i', '', KINDS[k].g), KINDS[k].n, html('b', '', String(took[k] || 0)))
@@ -1449,6 +1585,11 @@ function openCard(n) {
       if (road.preview && road.preview.lands) words.append(html('em', '', '→ leads to: ' + road.preview.lands))
       b.append(html('i', '', kindOf(road.kind).g), words)
       b.onclick = () => armRoad(n, road)
+      if (S.isCurrent && depth === 0 && road.kind !== 'asked') {
+        const star = html('span', 'rstar', road.isHeld ? '★' : '☆'); star.title = road.isHeld ? 'Kept for later' : 'Keep for later'
+        star.onclick = ev => { ev.stopPropagation(); holdRoad(n, road); openCard(n) }
+        b.append(star)
+      }
       card.append(b)
       for (const kid of road.kids || []) row(kid, depth + 1)
     }
@@ -1468,8 +1609,8 @@ function openCard(n) {
       back.onclick = () => { act({ type: 'goto', id: n.id }); toast('Going back to turn ' + (n.i + 1) + '…'); follow = true }
       acts.append(back)
     }
-    if (G.onPath.has(n.id)) {
-      const more = html('button', '', '✦ What else was possible?'); more.title = 'Chart the roads that led on from this turn'
+    if (G.onPath.has(n.id) && !n.roads.length && n !== G.head) {
+      const more = html('button', '', '✦ Chart roads here'); more.title = 'No roads were charted from this turn: chart them now'
       more.onclick = () => { act({ type: 'chart', id: n.id }); toast('Charting the roads from turn ' + (n.i + 1) + '…') }
       acts.append(more)
     }
@@ -1589,7 +1730,12 @@ $('#bFill').onclick = () => fire(false)
 $('#bReset').onclick = () => { arm({ mode: 'now' }); select('') }
 draft.addEventListener('input', () => { sizeDraft(); showCommands() })
 draft.addEventListener('keydown', ev => {
-  if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); fire(true) }
+  if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); return fire(true) }
+  // Enter alone sends from now, or completes a command being typed; a rewind asks for the fuller press.
+  if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+    if (cmdsEl.classList.contains('open')) { ev.preventDefault(); return cmdsEl.querySelector('button').click() }
+    if (target.mode === 'now') { ev.preventDefault(); return fire(true) }
+  }
   if (ev.key === 'Tab' && cmdsEl.classList.contains('open')) { ev.preventDefault(); cmdsEl.querySelector('button').click() }
   if (ev.key === 'Escape') { cmdsEl.classList.remove('open'); draft.blur() }
 })
@@ -1764,12 +1910,12 @@ $('#bGoal').onclick = () => {
   openPop($('#bGoal'), el => {
     const box = html('textarea'); box.id = 'goalText'; box.value = S.goal || ''; box.placeholder = 'e.g. Ship the export feature this week without breaking the old format'
     const save = html('button', 'primary', 'Save'); const clear = html('button', 'ghost', 'Clear')
-    const done = words => { act({ type: 'goal', text: words }); S.goal = words; chrome(); closePop(); toast(words ? 'Goal set: charting the roads again with it in mind…' : 'Goal cleared.') }
+    const done = words => { act({ type: 'goal', text: words }); S.goal = words; chrome(); closePop(); toast(words ? 'Set: Claude will steer toward it from your next message, and the roads are being charted again.' : 'Cleared: nothing to steer toward.') }
     save.onclick = () => done(box.value.trim().replace(/\s+/g, ' ').slice(0, 300))
     clear.onclick = () => done('')
     box.addEventListener('keydown', ev => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) save.onclick(); if (ev.key === 'Escape') closePop() })
     const row = html('div', 'row'); row.append(clear, save)
-    el.append(html('h3', '', 'What are you after in this conversation?'), html('p', '', 'Every suggested road is weighed against it, and says how it serves it.'), box, row)
+    el.append(html('h3', '', 'What should this session steer toward?'), html('p', '', 'Claude is told this with every message you send, here or in the terminal, and works toward it. The roads ahead are weighed against it too, and the map says when the conversation has drifted.'), box, row)
     setTimeout(() => box.focus(), 0)
   })
 }
@@ -1875,9 +2021,11 @@ $('#bSess').onclick = () => { openSessions(null); act({ type: 'sessions' }) }
 
 let wantCopy = false
 let lastCopy = '' // the last copy made, for whoever checks it
-async function makeCopy(withReplies) {
+async function makeCopy(withReplies, strip = false) {
   const source = await (await fetch('/')).text()
-  const data = { savedAt: Date.now(), state: { ...S, isCurrent: false, busy: false, charting: '', note: '' }, replies: withReplies ? Object.fromEntries(replies) : {} }
+  const plain = roads => (roads || []).filter(road => !road.isPersonal).map(road => (road.kids ? { ...road, kids: plain(road.kids) } : road))
+  const nodes = strip ? S.nodes.map(n => ({ ...n, roads: plain(n.roads) })) : S.nodes
+  const data = { savedAt: Date.now(), state: { ...S, nodes, isCurrent: false, busy: false, charting: '', note: '' }, replies: withReplies ? Object.fromEntries(replies) : {} }
   const json = JSON.stringify(data).replace(/</g, '\\u003c')
   lastCopy = source.replace('</head>', () => '<script type="application/json" id="static">' + json + '<\/script></head>')
   const link = document.createElement('a')
@@ -1892,8 +2040,24 @@ $('#bShare').onclick = () => {
   openPop($('#bShare'), el => {
     const bare = html('button', 'wide', 'Save a copy: the map and your prompts')
     const full = html('button', 'wide', 'Save a copy with Claude’s replies too')
-    bare.onclick = () => { closePop(); makeCopy(false) }
-    full.onclick = () => { closePop(); if (DEMO) return makeCopy(true); wantCopy = true; act({ type: 'export' }); toast('Gathering the replies…') }
+    // The roads whose words draw on the person's own notes: named before anything is saved.
+    const own = []
+    const gather = roads => { for (const road of roads || []) { if (road.isPersonal) own.push(road); gather(road.kids) } }
+    for (const n of S.nodes) gather(n.roads)
+    const save = (withReplies, strip) => { closePop(); if (!withReplies || DEMO) return makeCopy(withReplies, strip); wantCopy = { strip }; act({ type: 'export' }); toast('Gathering the replies…') }
+    const ask = withReplies => {
+      if (!own.length) return save(withReplies, false)
+      el.replaceChildren(
+        html('h3', '', `${own.length} suggested road${own.length === 1 ? ' draws' : 's draw'} on your personal notes`),
+        html('p', '', 'The suggestions are written with your CLAUDE.md and what Claude remembers about you in view, so some name things from your life. For example:'),
+      )
+      for (const road of own.slice(0, 3)) el.append(html('p', 'eg', '“' + cut(road.text, 110) + '”'))
+      const without = html('button', 'wide primary', 'Save without those roads'), withThem = html('button', 'wide', 'Save them too'), back = html('button', 'wide ghost', 'Cancel')
+      without.onclick = () => save(withReplies, true); withThem.onclick = () => save(withReplies, false); back.onclick = closePop
+      el.append(without, withThem, back, html('p', '', 'This checks the suggested roads only. Your prompts and Claude’s replies are saved as they are.'))
+    }
+    bare.onclick = () => ask(false)
+    full.onclick = () => ask(true)
     el.append(html('h3', '', 'Share this map'), html('p', '', 'One file that opens in any browser, read-only. It holds what this conversation said, so send it only to people who should read that.'), bare, full)
   })
 }
@@ -2028,6 +2192,7 @@ window.addEventListener('keydown', ev => {
   if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return
   const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
   if (map[ev.key]) { ev.preventDefault(); walk(map[ev.key]) }
+  else if (/^[1-5]$/.test(ev.key) && G && replay === null) { const f = G.futs.find(one => one.depth === 0 && one.path[0] === Number(ev.key) - 1); if (f) { ev.preventDefault(); select(f.key); armFuture(f) } }
   else if (ev.key === '/') { ev.preventDefault(); q.focus() }
   else if (ev.key === 'n') goNow()
   else if (ev.key === 'r') setReader(!reader)
@@ -2120,6 +2285,30 @@ function connect() {
         el.append(out, row)
       })
     }
+    else if (m.type === 'recap' && m.text) {
+      const hours = m.away / 3600000
+      const gone = hours < 1 ? Math.round(m.away / 60000) + ' minutes' : hours < 36 ? Math.round(hours) + ' hour' + (Math.round(hours) === 1 ? '' : 's') : Math.round(hours / 24) + ' days'
+      panel = { kind: 'recap' }
+      openPanel('Welcome back', `It has been ${gone} since this conversation last moved.`, el => {
+        const body = html('div', 'body askbody')
+        const where = html('div', 'reply'); where.append(md(String(m.text)))
+        body.append(where)
+        const open = [...(G && G.head ? G.head.roads.map(road => ({ node: G.head, road })) : []), ...(G ? G.shelf : [])].slice(0, 9)
+        if (open.length) {
+          const list = html('div', 'openroads')
+          for (const one of open) {
+            const b = html('button', ''); b.style.setProperty('--k', kindOf(one.road.kind).c)
+            b.append(html('i', '', kindOf(one.road.kind).g), one.road.text)
+            b.onclick = () => { closeRace(); armRoad(one.node, one.road) }
+            list.append(b)
+          }
+          body.append(html('h4', '', 'ROADS YOU LEFT OPEN'), list)
+        }
+        const go = html('button', 'primary', 'Carry on'); go.onclick = closeRace
+        const acts = html('div', 'acts'); acts.append(go)
+        el.append(body, acts)
+      })
+    }
     else if (m.type === 'ask' && Array.isArray(m.questions)) { openAsk(String(m.id), m.questions); alertPerson('Claude is asking', String((m.questions[0] || {}).question || '')) }
     else if (m.type === 'asked') { if (panel && panel.kind === 'ask' && panel.id === String(m.id)) closeRace() }
     else if (m.type === 'ran') {
@@ -2143,7 +2332,7 @@ function connect() {
     } else if (m.type === 'sessions' && Array.isArray(m.list)) { if (panel && panel.kind === 'sessions') openSessions(m) }
     else if (m.type === 'export' && m.replies) {
       for (const [id, parts] of Object.entries(m.replies)) replies.set(id, parts)
-      if (wantCopy) { wantCopy = false; makeCopy(true) }
+      if (wantCopy) { const { strip } = wantCopy; wantCopy = false; makeCopy(true, strip) }
     }
   }
   if (!S) $('#veil').classList.add('on')

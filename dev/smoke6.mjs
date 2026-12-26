@@ -23,6 +23,7 @@ try {
   check('no arcs where nothing was picked up', (await count('g.echog')) === 0)
 
   // ── a road from an earlier turn: three ways to send it
+  await page.hover('g.node[data-key="n:t3"] .dot')
   await page.click('g.node[data-key="n:t3"] .stubhit')
   check('a road from an earlier turn offers to send it from now', (await shown('#bFromNow')) && (await text('#bSend')) === 'Rewind & send')
   check('and says a rewind leaves the files alone', (await text('#fromWhy')).includes('your files do not change'), await text('#fromWhy'))

@@ -53,7 +53,9 @@ try {
   check('the cost of the map’s own calls is shown', (await text('#stats .cost')).includes('5 calls'), await text('#stats .cost'))
 
   // ── roads explored and left stay on the map
-  check('roads looked at beyond a road not taken are still drawn', (await count('g.node[data-key="n:t3"] .stubg')) === 4, String(await count('g.node[data-key="n:t3"] .stubg')))
+  check('a road that was looked down stays drawn, with what was found beyond it', (await count('g.node[data-key="n:t3"] .stubg')) === 3 && (await text('g.node[data-key="n:t3"] .more text')) === '1', String(await count('g.node[data-key="n:t3"] .stubg')))
+  await page.hover('g.node[data-key="n:t3"] .dot')
+  check('and the rest unfurl beside it when the turn is pointed at', (await count('g.node[data-key="n:t3"] .stubg')) === 4, String(await count('g.node[data-key="n:t3"] .stubg')))
   await page.click('g.node[data-key="n:t3"] .dot')
   check('and listed under it in the card', (await count('#card .road.sub')) === 2 && (await text('#card')).includes('lands somewhere odd'))
 
