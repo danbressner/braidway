@@ -146,6 +146,7 @@
     box-shadow: 0 20px 60px #0009; overflow: auto;
   }
   #card.open { display: flex; animation: slide .22s ease-out; }
+  #card > * { flex-shrink: 0; }
   @keyframes slide { from { transform: translateX(20px); opacity: 0; } }
   #card .kicker { color: var(--dim); font-size: 11.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   #card .badge { border: 1px solid var(--k); color: var(--k); border-radius: 20px; padding: 0 8px; font-weight: 600; }
